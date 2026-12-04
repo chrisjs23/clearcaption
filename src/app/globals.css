@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #183634;
+  background: #f5f7f3;
+}
+
+button:focus-visible {
+  outline: 3px solid #16766c;
+  outline-offset: 4px;
+}

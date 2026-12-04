@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** Proposed execution plan; prototype functionally verified, full-stack work pending  
+**Status:** Stage 2A verified locally. Stage 2B awaits approval.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -36,9 +36,9 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ## 4. Stage 1 — Freeze the reference prototype
 
-**Status:** Functional implementation achieved in local tests; repository checkpoint still to confirm.
+**Status:** Functional behavior reported in Stage 1. Repository baseline confirmed at `c06bf5c`. See the December 3 inspection entry for independent checks and the reproduction procedure.
 
-- [ ] Inventory `prototype/` and identify the exact working copies of `index.html`, `main.js`, `pcm-processor.js`, `silero-vad.js`, `speech-segmenter.js`, `whisper-worker.js` and `models/silero_vad.onnx`.
+- [x] Inventory `prototype/` and identify the exact working copies of `index.html`, `main.js`, `pcm-processor.js`, `silero-vad.js`, `speech-segmenter.js`, `whisper-worker.js` and `models/silero_vad.onnx`.
 - [ ] Record current model IDs, versions, asset URLs, licenses and actual runtime configuration. Keep the existing model precision, segmentation parameters and queue behavior unless a compatibility fix is required.
 - [ ] Verify local run instructions: `python -m http.server 8000 --directory prototype` (adjust only if repository layout differs).
 - [ ] Record the observed prototype tests and their limitations in README or a test report. Preserve prior known-good behavior and commit the baseline.
@@ -47,65 +47,38 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ## 5. Stage 2 — Application foundation and transcription migration
 
-**Objective:** Reproduce the existing engine inside the actual web application without simultaneously redesigning its algorithms.
+**Objective:** Reproduce the committed prototype in a browser-only engine inside a Next.js application. Use REQUIREMENTS.md §3 and CAP-01–07 as the baseline. Approval of this plan starts 2A. Report results and pause for review after each checkpoint.
 
-### 2A. Initialize application
+### 2A. Application shell and browser runtime compatibility
 
-- [ ] Inspect the repository for existing package/config files. If absent, scaffold Next.js with TypeScript, App Router, Tailwind and linting without replacing `prototype/` or project documents.
-- [ ] Add the required model-runtime dependencies with verified compatible versions. Prefer a reproducible npm installation and committed lockfile; document any CDN-loaded assets and version pins.
-- [ ] Configure a minimal layout, development/test scripts and `.gitignore`. Commit `.env.example` with placeholder names only. Verify dev server, lint, typecheck and production build.
-- [ ] Keep browser-only model imports, `Worker`, `AudioContext`, microphone access and runtime initialization out of server rendering. Initialize them from a client-side lifecycle or explicit action.
-- [ ] Place worklet and model assets in a reproducible location such as `public/worklets/` and `public/models/`. Verify correct paths, content types, WASM assets and worker bundling. Check licenses and distribution requirements.
+- [x] Set up the root project alongside `prototype/`. Use App Router, React, strict TypeScript, Tailwind, ESLint CLI and npm. Select compatible, supported framework patch versions, pin direct dependencies, commit the lockfile and record Node/npm versions for local and hosted builds. Add `.gitignore`, placeholder-only `.env.example` and runnable scripts. Stage 2 requires no service credentials.
+- [x] Add a minimal `/transcribe` client entry. Initialize browser APIs on explicit action after hydration. A page visit must work without WebGPU or microphone permission. Keep model code out of server modules and raw audio out of React state.
+- [x] Use a module worker with the browser build of `@huggingface/transformers@4.3.2`. Retain `onnx-community/whisper-tiny.en`, WebGPU and library precision defaults. Record the model revision/files resolved on the reference run and pin the matching revision once confirmed. The prototype specifies no revision. Keep the worker's ORT dependency separate from Silero's direct `onnxruntime-web@1.22.0`, WASM, one thread. Inspect the lockfile and browser asset requests before accepting the package layout. [Transformers.js 4.3.2 manifest](https://raw.githubusercontent.com/huggingface/transformers.js/4.3.2/packages/transformers/package.json)
+- [x] Serve the PCM module and checked model bytes at root-relative URLs such as `/worklets/pcm-processor.js` and `/models/silero_vad.onnx`. The prototype's document-relative paths and script-created global `ort` presume its HTML entry. Resolve the exact ORT JavaScript glue and matching WASM files in the application, inventory runtime/model download origins and include applicable license notices. [ORT deployment guidance](https://onnxruntime.ai/docs/tutorials/web/deploy.html)
+- [x] In development and the locally served production build, load the worklet, run one synthetic 512-sample frame through Silero and obtain a ready response from Whisper in its worker. Check actual asset content, MIME types, redirects, CORS and browser console. If bundling fails, compare a static module worker using the prototype's pinned CDN import before proposing a dependency or model change.
 
-### 2B. Extract reusable engine components
+**2A evidence.** Record the resolved versions and results of `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. Visit `http://localhost:3000/transcribe` with `npm run dev`, then stop dev and repeat with `npm start` after building. Confirm a fresh load requests no microphone and explicit initialization passes the runtime checks. Report installation, bundling and actual browser outcomes separately.
 
-Proposed structure (adapt to the repository; no need to create empty scaffolding):
+### 2B. Engine extraction and behavioral comparison
 
-```text
-ClearCaption/
-├── prototype/                     # preserve working reference
-├── public/
-│   ├── worklets/pcm-processor.js
-│   └── models/silero_vad.onnx
-├── src/
-│   ├── app/
-│   ├── components/
-│   ├── hooks/useTranscription.ts
-│   ├── lib/
-│   │   ├── audio/audio-capture.ts
-│   │   ├── transcription/
-│   │   │   ├── transcription-engine.ts
-│   │   │   ├── silero-vad.ts
-│   │   │   ├── speech-segmenter.ts
-│   │   │   ├── whisper-client.ts
-│   │   │   └── types.ts
-│   │   └── supabase/
-│   └── workers/whisper-worker.ts
-├── supabase/migrations/
-├── tests/
-├── PROJECT_OVERVIEW.md
-├── REQUIREMENTS.md
-├── PLAN.md
-└── README.md
-```
+| Owner in the application | Source of behavior | Verification |
+|---|---|---|
+| Audio capture and frame assembler | `prototype/pcm-processor.js` and `main.js` | Keep transferred mono Float32 blocks, a checked 16 kHz AudioContext, complete 512-sample frames and a zero-padded final partial frame. Test blocks that cross a frame boundary. Add CAP-01 device enumeration and selected-device constraints on explicit start, with default input available. |
+| Silero and segmenter | `silero-vad.js` and `speech-segmenter.js` | Preserve the 64-sample context and recurrent state. Port the per-frame path. Compare synthetic inputs against the unmodified segmenter for emitted samples, reasons and order. Cover silence, threshold equality, 320 ms pre-roll, 96 ms minimum speech, 512 ms pause, 160 ms tail, 4,992 ms maximum, one-frame continuation, flush and reset. |
+| Scheduling and Whisper client | `main.js` and `whisper-worker.js` | Two independent serial queues. Caps of 160 frames and three segments **include in-flight work**. Drop incoming excess, count losses and flush/reset at the next accepted frame across a VAD gap. Use delayed/failing model doubles to check both caps, ordering, VAD recovery, request IDs, transfer ownership, worker termination/retry and the 300 s initialization / 60 s inference timeouts. |
+| Session controller | `main.js` start, stop and reset | Retain models between sessions. On stop, close capture, drain queued VAD **and Whisper**, process the padded remainder, drain VAD, flush the segmenter and drain Whisper again. Draining existing Whisper work first leaves capacity for the tail. Test stopping under load, restart, failed start and disposal while initialization or permission is pending. |
+| React adapter and workspace state | New `useTranscription` hook over the framework-independent engine | Subscribe to status, final text and diagnostic snapshots. Provide explicit actions, one active session, initialization deduplication and cleanup across unmount/remount. Release tracks, context, worker, pending requests and VAD session on disposal. Publish listening status only once capture succeeds. Preserve an existing draft on failed start and confirm before starting over with unsaved text. |
 
-- [ ] Port the audio capture lifecycle and device selection. Maintain 16 kHz mono waveform input; if unsupported, show a clear error rather than silently passing wrong-rate audio.
-- [ ] Port Silero wrapper and `SpeechSegmenter` with identical recurrent state, frame and duration semantics. Keep one sequential VAD pipeline independent of the sequential Whisper queue.
-- [ ] Port worker initialization, request correlation, error handling, transferable audio buffers and worker reuse. Preserve the existing model ID, execution device and timeout behavior.
-- [ ] Extract queue scheduling and session control from DOM-dependent `main.js` into a framework-independent engine. Expose status, transcript updates, diagnostics and lifecycle actions; do not read/write DOM from the engine.
-- [ ] Implement a React hook that subscribes to engine state and exposes `initialize`/`start`/`stop`/`clear`/`dispose` as appropriate. Guard against duplicate initialization, overlapping sessions and stale callbacks on route changes or React development remounts. Release microphone and worker resources on disposal.
-- [ ] Review shutdown order (stop capture, drain VAD, flush final audio, drain Whisper). Identify the prototype's potential in-flight AudioWorklet message loss and prevent late updates after session reset; document any unresolved final-frame limitation rather than promising lossless capture.
-- [ ] Preserve explicit error/drop warnings and bounded queues. Do not place raw waveform data into React state or persist audio.
+**2B evidence.** Run deterministic comparisons and lifecycle/queue tests with `npm test`, then lint, typecheck and build. Exercise start/stop/restart and route departure on the development workspace. Check empty queues, microphone release, model reuse and absence of late captions after disposal. Closing the prototype's worklet port can discard messages still in transit. Test stop during speech and document residual loss. Bring any change to the worklet protocol back for review.
 
-### 2C. Minimal integrated workspace and early deployment
+### 2C. Integrated browser acceptance and protected HTTPS preview
 
-- [ ] Render model loading, microphone selection, start/stop, transcript text and diagnostics in a simple client component. Keep UX polish for Stage 4.
-- [ ] Add deterministic segmentation and buffering tests, including silence, pre-roll, pause, max duration, continuation, flush/reset and boundary-crossing samples. Mock model calls to verify queue ordering and lifecycle; use browser tests for actual inference.
-- [ ] Verify short speech, whispering, silence, natural pause and maximum-duration segments, stopping during speech, repeated starts, permission failure and unsupported device handling. Compare against baseline behavior.
-- [ ] Inspect network activity to ensure no audio/unsaved text uploads. Confirm external model/runtime downloads are expected.
-- [ ] Deploy an initial HTTPS smoke build on the intended platform. Keep the test workspace protected or use a private preview with no real data; verify WebGPU, model downloads, worker and worklet assets in the production build.
+- [ ] Provide labeled microphone and start/stop controls, active-capture and finalizing indicators, progressive finalized text and visible backlog/drop/error diagnostics. Describe downloads and local processing. Use in-memory drafts and synthetic test speech. Auth, database, admin, persistence and the external service belong to later stages.
+- [ ] On the same supported browser and device, compare `http://localhost:8000/` (reference procedure in §12) with `http://localhost:3000/transcribe` from `npm run build` and `npm start`. Speak a short phrase, pause, remain silent, whisper, speak continuously for over five seconds and stop mid-phrase. Expect silence filtering, pause/max-duration captions, a finalized tail, zero nominal drops/errors, empty queues and a released mic. Restart, try another input if available, deny permission and check missing-device, unsupported-WebGPU and unsupported-sample-rate handling. Identify simulated failures as such.
+- [ ] Confirm an accessible Vercel project with preview protection and no billing commitment before deploying. Record the actual HTTPS preview URL. Verify access protection signed out, then repeat the fresh-load and capture sequence on the protected preview. In DevTools inspect network destinations and request payloads during load, capture, stop and restart. Expect only application, runtime and model downloads plus ordinary preview infrastructure traffic. No microphone samples or unsaved captions may leave the browser.
+- [ ] Report browser/OS/GPU, versions, automated commands and actual results, manual observations, diagnostic counts, privacy findings and remaining blockers in §12. Repeat `npm ci`, lint, typecheck, tests and build from the lockfile. If preview access or hardware is unavailable, record the missing evidence and keep the checkpoint open.
 
-**Checkpoint (V-03, partial V-08/V-09):** Integrated engine works in a real browser without changes to recognition/segmentation behavior, lint/typecheck/tests/build pass or have documented blockers, and early deployment risks are identified. Provide exact run/test commands, a manual verification script and any deployment errors. Do not start new model optimization work.
+**Stage exit (V-03, partial V-08/V-09).** Demonstrate integrated local inference and lifecycle behavior in a real browser, including the deployed asset paths and privacy checks. Obtain approval before Stage 3. The full V-08/V-09 release tests and deferred V-10 retain their existing scope.
 
 ## 6. Stage 3 — Authentication, database and authorization
 
@@ -238,3 +211,38 @@ At the end of each stage, append a dated entry to the implementation log below. 
 - Evidence: five-second microphone inference in 699 ms; 10 completed dynamic segments and later six segments in roughly 25 seconds with no reported drops/errors and empty queues; successful informal silence, whispered speech, noise-only and start/stop tests. Interaction timings documented in conversation and summarized in requirements; no controlled causal performance conclusion.
 - Decisions: preserve working model/segmentation settings; defer extended memory logging, speech with simultaneous background noise and further optimization; proceed with full-stack application foundation.
 - Next: Stage 1 repository checkpoint, then Stage 2 migration and early deployment verification. Full-stack work not yet verified.
+
+
+### 2026-12-03 — Stage 2 pre-implementation inspection
+
+- **Status.** Review complete. Implementation awaits approval. Inspected the three project documents, HTML, all five JavaScript files and the ONNX asset. The working tree began clean at `52cb0c0`; `git diff --exit-code c06bf5c HEAD -- prototype` returned 0. The prototype already has its own baseline commit.
+- **Repository and tools.** Node v24.18.0 and npm 11.16.0 available. No application manifest, lockfile, Next/TypeScript/Tailwind/lint configuration, app directory, README, test suite, Git remote or Vercel project configuration present. The tracked Windows Zone.Identifier sidecars are outside the runtime file set. No full-stack lint, typecheck, test or build scripts exist yet. Node meets the framework's documented minimum. [Next.js installation](https://nextjs.org/docs/app/getting-started/installation)
+- **Source discrepancies.** The overview leaves model/segmentation open. Requirements §3 matches the implemented settings. Device selection is new work: capture currently uses `getUserMedia({audio: true})`. The prototype resets its transcript and shows “Listening...” before capture succeeds. Its worker and VAD are page-scoped, with no SPA unmount disposal. Its stop sequence includes an extra Whisper drain before tail processing. These details determine the 2B tests.
+- **Assets.** The 2,327,524-byte local Silero file has SHA-256 `2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f`, matching a separate download of the tagged v5.1.2 artifact. The upstream license is MIT. The Whisper model card lists Apache-2.0. The exact Whisper revision used in earlier manual tests was not recorded. [Tagged Silero artifact](https://github.com/snakers4/silero-vad/blob/v5.1.2/src/silero_vad/data/silero_vad.onnx) · [Silero license](https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/LICENSE) · [Whisper model card](https://huggingface.co/onnx-community/whisper-tiny.en)
+- **Independent checks.** All five JS files passed `node --input-type=module --check` via stdin. A loopback Python static server returned 200 and identical bytes for all seven runtime files. Node assertions against the original segmenter passed for silence (zero emissions), pre-roll plus speech/pause (18 frames), and sustained speech plus flush (156 frames then a one-frame continuation). These checks exercised asset serving and segmentation only.
+- **Manual reference procedure.** From the repository root run `python3 -m http.server 8000 --bind 127.0.0.1 --directory prototype`. Open `http://localhost:8000/` on a WebGPU-capable browser, click **Run transcription**, allow the microphone and follow the 2C speech sequence. Expect finalized text, drained queues after Stop, zero nominal errors/drops and the microphone indicator to turn off. Stop the server with Ctrl+C. Browser inference and microphone behavior in this review rely on the prior user-reported tests.
+- **Open dependencies.** Actual package resolution, worker/WASM behavior in the production bundle, model revision capture, presentation hardware and protected preview access need verification. No app build or deployment has been performed. The external API selection target remains December 4 and belongs to Stage 5. The immediate approval decision is whether to begin 2A.
+
+### 2026-12-03 — Stage 2A / application foundation and runtime compatibility
+
+**Passed locally.** The root app redirects to `/transcribe`. The compatibility screen initializes only on explicit action, uses synthetic silence and releases its AudioContext, Silero session and Whisper worker. The microphone capture and session port begins at 2B. The reference at `c06bf5c` remains intact.
+
+**Build and dependencies.** Tested Node 24.18.0 and npm 11.16.0 on WSL2. The lockfile pins Next 16.5.0, React/DOM 19.3.1, TypeScript 5.9.3, Tailwind 4.3.5, Transformers.js 4.3.2 and the two separate ORT builds. Use Node 24.x on the eventual host. The install disables the unused native `onnxruntime-node` postinstall, which otherwise downloads server-side binaries. The Next ESLint configuration's React/import plugins declare ESLint 9 peer support. npm warns that the compatible 9.39.5 release is deprecated. Review this when updating the framework tooling.
+
+**Runtime assets.** The dev and build scripts regenerate `public/models/`, `public/worklets/` and `public/vendor/` from the frozen prototype and locked npm files. The preparation step checks the Silero SHA-256. Its VAD uses ORT Web 1.22.0, one WASM thread. The static module worker loads the same Transformers.js browser distribution as the prototype from the app origin and pairs it with its own ORT Web 1.31.0-dev.20260914-8d85527a0 Asyncify glue and WASM. The application keeps library precision defaults. License notices are in `public/licenses/` and the generated `/vendor/whisper/LICENSE.txt`.
+
+**Model comparison.** A fresh run of the unmodified prototype worker returned ready. Its Hugging Face metadata resolved to `794207fec2761281fe63a23a94b7e9f53a4efbc1`. Requests included config, generation config, tokenizer, tokenizer config, preprocessor config, `onnx/encoder_model.onnx` and `onnx/decoder_model_merged.onnx`. The app pins this revision for both pipeline loading and the library's preliminary metadata probes.
+
+**Automated evidence.** Clean install from the lockfile passed using `npm ci --offline --cache=/tmp/clearcaption-registry --no-audit` with a populated cache. Lint, strict type checking and the Turbopack production build passed. The first sandboxed build failed when the CSS worker attempted to bind a local socket. After setting aside its failed cache and permitting loopback, the build generated the static workspace. `git diff c06bf5c --exit-code -- prototype` passed.
+
+**Browser evidence.** A temporary Playwright driver exercised Windows Edge 158.0.4370.45 with a physical NVIDIA Ampere adapter, using separate fresh contexts against loopback development and production servers. Both pages opened idle without a model download. One click loaded the 16 kHz PCM processor, ran a real Silero frame (speech probability 0.0120), and initialized Whisper on WebGPU. Both runs observed zero calls to `getUserMedia`. The app served scripts and WASM with JavaScript and `application/wasm` content types. Model requests went to `huggingface.co` and its `us.aws.cdn.hf.co` download host. All observed application asset requests succeeded. The browser console also reported a 404 during page loading, consistent with the missing favicon. No model or worklet failure accompanied it.
+
+**Independent reproduction.** In the repository root with Node 24.18.0 and npm 11.16.0:
+
+1. Run `npm ci`, `npm run lint`, `npm run typecheck`, then `npm run dev`.
+2. In a fresh Edge or Chrome profile on WebGPU-capable hardware, open `http://localhost:3000/transcribe`. Open DevTools Network. Expect three “Ready to check” rows, no model requests and no microphone prompt.
+3. Click **Run compatibility check**. Allow for the initial model download. Expect three “Passed” rows including a finite Silero probability and “Whisper ready”. Verify first-party worklet/worker/WASM requests and Hugging Face model downloads. The microphone indicator should stay off.
+4. Stop dev with Ctrl+C. Run `npm run build` followed by `npm start`. Repeat steps 2–3 in another fresh browser profile at the same URL. Stop with Ctrl+C.
+5. Inspect `src/app/transcribe/`, `public/workers/whisper-check.js` and `scripts/prepare-assets.mjs` for the test inputs, worker options and asset sources.
+
+**Next checkpoint.** Await approval for 2B. Live microphone transcription, engine parity and the protected HTTPS preview remain for 2B/2C. V-03 and the release checks are still open.
