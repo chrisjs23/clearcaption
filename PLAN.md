@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** Stage 4 passed the V-04, V-05, V-06 and repeat V-02 checks on the local production build with hosted Supabase. Independent owner review and approval for Stage 5 are pending.
+**Status:** Stage 4 passed the V-04, V-05, V-06 and repeat V-02 checks on the local production build with hosted Supabase. The owner independently verified Stage 4 and approved starting Stage 5. The owner selected Merriam-Webster’s Learner’s Dictionary. Stage 5B is deployed to the protected Preview. Automated and concurrency checks passed. V-07 awaits the owner’s manual lookup on that deployment.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -135,15 +135,15 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ### 5A. Selection checkpoint (target Dec 4, parallel to application work)
 
-- [ ] Compare shortlisted integrations against actual provider documentation: recurring free allocation, quota units, authentication, data retention/terms, commercial-use restrictions, overage behavior, key provisioning and required infrastructure. Do not assume earlier pricing estimates remain valid.
-- [ ] Prefer an optional user-initiated feature, such as selected-text translation, dictionary lookup, advanced export or feedback notification. Confirm instructor acceptance before choosing a security-only API such as bot protection. Avoid dependency on a quota-limited external encryption service for basic saved transcript access.
-- [ ] Choose exactly one feature/provider; record why it fits, what data leaves the app, exact quota policy and how billing will be capped. Confirm account/key availability before implementation. Do not create a paid subscription or accept overage risk without explicit approval.
+- [x] Compare shortlisted integrations against actual provider documentation: recurring free allocation, quota units, authentication, data retention/terms, commercial-use restrictions, overage behavior, key provisioning and required infrastructure. Do not assume earlier pricing estimates remain valid.
+- [x] Prefer an optional user-initiated feature, such as selected-text translation, dictionary lookup, advanced export or feedback notification. Confirm instructor acceptance before choosing a security-only API such as bot protection. Avoid dependency on a quota-limited external encryption service for basic saved transcript access.
+- [x] Choose exactly one feature/provider; record why it fits, what data leaves the app, exact quota policy and how billing will be capped. Confirm account/key availability before implementation. Do not create a paid subscription or accept overage risk without explicit approval.
 
 ### 5B. Implementation
 
-- [ ] Implement a server-only provider adapter and authenticated route. Validate payload/size and authorize referenced transcripts before reading them. Send only required data after clear disclosure and user action.
-- [ ] Add concurrency-safe usage reservation/checks for per-user and application-wide limits, using database transactions or equivalent. Fail closed if quota accounting unavailable. Set conservative limits below verified free allowance; avoid unbounded retry and log only safe operational metadata.
-- [ ] Implement clear quota/timeout/unavailable states. Keep primary captioning, transcript management and local export available independently.
+- [x] Implement a server-only provider adapter and authenticated route. Validate payload/size and authorize referenced transcripts before reading them. Send only required data after clear disclosure and user action.
+- [x] Add concurrency-safe usage reservation/checks for per-user and application-wide limits, using database transactions or equivalent. Fail closed if quota accounting unavailable. Set conservative limits below verified free allowance; avoid unbounded retry and log only safe operational metadata.
+- [x] Implement clear quota/timeout/unavailable states. Keep primary captioning, transcript management and local export available independently.
 - [ ] Add automated tests with mocked provider responses for success, invalid/unauthorized request, quota exhausted, concurrency, provider failure. Make a real authenticated call in deployment to prove the requirement; avoid real private data in testing.
 
 **Checkpoint (V-07):** Instructor can exercise a working external feature, provider credentials are not visible in client requests or bundles, quota enforcement is tested, and core functionality survives outage. Record provider, API endpoint, free-plan constraints and test evidence. No API feature is considered complete based on mocks alone.
@@ -194,7 +194,7 @@ At the end of each stage, append a dated entry to the implementation log below. 
 
 | Item | Status | Action |
 |---|---|---|
-| External API | Open; release blocker | Select by Dec 4; verify free tier/key/terms and instructor fit; implement actual feature |
+| External API | Learner’s Dictionary selected; owner has the key | See the December 4 selection in §12. Verify the integration at V-07. |
 | Passport domain / topic approval | Not confirmed in current context | Verify designation and approval; do not invent them |
 | Production worker/WASM/WebGPU | Unverified | Early HTTPS build and browser smoke test in Stage 2 |
 | Database/hosting accounts | Proposed, access not confirmed | Configure or request needed access at appropriate checkpoint |
@@ -377,3 +377,26 @@ With an empty title, Export downloaded `transcript.txt` containing the exact edi
 **Restart and clear regression.** The workspace now displays live text only during capture and finalization. An Edge rerun on the final production build confirmed visible keyboard focus, real microphone-fixture captions and draft preservation when restart was canceled. During a controlled microphone denial, the opening state showed no stale captions, and the edited title and text returned intact. Canceling Clear preserved them. Confirming Clear emptied both, disabled export and kept the draft empty through a second failed restart. The rerun made no database writes.
 
 **Checkpoint decision.** Stage 4 passed V-04, V-05, V-06 and repeat V-02. The functioning prototype and its model, segmentation and queue settings are unchanged. Stop here for independent review before Stage 5.
+
+### 2026-12-04 — Independent Stage 4 acceptance and Stage 5A provider comparison
+
+The owner reproduced export without saving, observed new Supabase rows only on explicit save, confirmed read-only admin access to stored transcripts, and reported all automated API/database checks passed. The owner approved starting Stage 5. The choice of provider and the data it receives remain owner decisions.
+
+| Candidate | Product fit and data flow | Free plan and setup |
+|---|---|---|
+| Merriam-Webster Learner’s Dictionary | A signed-in reader types one unfamiliar word and clicks **Look up**. The backend sends that word and the app key to the dictionary. No transcript ID, surrounding text, account identity or audio is needed. | Noncommercial license, 1,000 queries per day per reference/key, maximum two references. Registration and email verification provide a product-specific key. Display the required logo. The license describes developer IP/key logs and usage counts; a retention period for lookup terms was not established. Commercial use or greater volume requires separate licensing. [Product and endpoint](https://dictionaryapi.com/products/api-learners-dictionary) · [Licensing and data collection](https://dictionaryapi.com/info/terms-of-service) · [Registration and logo requirements](https://dictionaryapi.com/info/frequently-asked-questions) |
+| Resend transactional email | A user submits a predefined accessibility feedback category to a fixed support mailbox. The provider receives sender, recipient and category. No free-text caption or transcript is needed. | Free plan lists 100 emails/day, 3,000/month and 30-day retention. Keep transactional overages disabled. An API key is needed. The test sender can deliver only to the account owner's email; other recipients require a verified sending domain. [Pricing and overages](https://resend.com/pricing) · [Sender restrictions](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) |
+
+**Approved provider and scope.** For an educational, noncommercial demo, use one Learner’s Dictionary key dedicated to ClearCaption. Put a single-word input beside the captions and disclose the destination before the user submits. Proposed limits are 10 requests per user and 100 across the app per UTC day, at most one provider request per submitted word and no automatic retries. Reserve each attempt atomically in Supabase before contacting the provider. Fail closed when the quota cannot be reserved. Store counts only and omit outbound URLs from logs because the provider puts the key in the query string. The license restricts automated or recorded queries without written approval, so automated tests should use a mock and the deployed live check should be a person manually looking up a synthetic example word. The owner approved this dictionary integration for the educational demo. The owner confirmed access to the key. Store it privately in `.env.local` as the server-only variable `MERRIAM_WEBSTER_API_KEY` and configure it separately for the intended Vercel environment at deployment. The template contains only the variable name. V-07 remains open.
+
+### 2026-12-04 — Stage 5B dictionary lookup
+
+**Implementation.** The owner configured the product-specific key in the ignored local environment file. The optional workspace form accepts a single typed word, discloses the destination and submits only on explicit action. The official logo is served locally. The signed-in, same-origin `POST /api/dictionary` validates the request, reserves one attempt, and makes one server-side HTTPS call to `www.dictionaryapi.com/api/v3/references/learners/json/{word}` with a six-second deadline. It returns up to five definitions. Spelling suggestions without a matching entry yield a no-definition message. The app omits query URLs, keys and response bodies from its logs. [Learner’s Dictionary API](https://dictionaryapi.com/products/api-learners-dictionary) · [Branding guide](https://dictionaryapi.com/info/branding-guidelines)
+
+**Quota.** The dry run listed only `20261204000300_dictionary_quota.sql`. The verified migration was applied to the linked `clearcaption-dev` project. A transaction serializes reservations for a UTC date and commits both the caller and global counts together. A provider timeout or error consumes the reserved attempt. No lookup is sent when accounting fails. Earlier reservations still count toward the global limit if an account is removed. The counters store dates, user IDs and counts. The hosted rollback suite passed with `supabase db query --remote --file supabase/tests/dictionary_quota.sql --yes`.
+
+**Automated evidence.** All 39 unit tests, ESLint, strict type checking and the production build passed. The provider tests used mock responses. On a disposable PostgreSQL 17.12 database, 20 concurrent requests by one user produced exactly 10 reservations. With 95 global attempts used, 20 distinct users competing for the remaining five slots received exactly five reservations. Run `node supabase/tests/dictionary_concurrency.mjs` with the local PostgreSQL tools and test driver described in that file.
+
+**Browser and privacy evidence.** Windows Edge 158.0.4370.45 verified keyboard use, invalid input, success, no match, quota, timeout and provider outage with responses intercepted in the local production build. Prior to submission, no dictionary request was observed. During the simulated outage, synthetic microphone transcription, exact local text export, saving, reading, editing and deleting still worked. The test removed its synthetic transcript. Source files and local client build assets were checked for the configured dictionary key and no matches were found.
+
+**Deployment and independent verification.** Vercel reported READY for protected Preview deployment `dpl_8TK73T2b5t5DhNDiCpCU3HQcHW6s`. Its Supabase settings are scoped to Preview and the dictionary key is a sensitive Preview variable. A signed-out request to `/api/dictionary` received HTTP 302. For V-07, sign in to Vercel and then to a ClearCaption demo account. Open **Dictionary lookup**, type the ordinary test word **caption**, and click **Look up** once. Expect at least one definition. This action requires no microphone session or saved transcript. The live provider result is pending owner confirmation. [Stage 5 Preview workspace](https://clearcaption-9uxlu6jls-chris-47de.vercel.app/transcribe)

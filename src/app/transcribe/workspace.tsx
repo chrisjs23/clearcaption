@@ -6,6 +6,7 @@ import { useTranscription } from "../../hooks/use-transcription";
 import { SignOutButton } from "../sign-out-button";
 import { CaptionPreferences, defaultPrefs, type Preferences } from "./caption-preferences";
 import { DraftEditor, type DraftHandle } from "./draft-editor";
+import { DictionaryLookup } from "./dictionary-lookup";
 
 const sizes = { small: "text-base", medium: "text-xl", large: "text-3xl" };
 
@@ -101,6 +102,7 @@ export default function Workspace({ isAdmin, initialPreferences }: {
         {!live && <DraftEditor ref={draft} transcript={snapshot.transcript} duration={duration} hidden={!editable} captionClass={captionClass} />}
       </section>
       {loss > 0 && <p role="alert">Some audio may not have been transcribed.</p>}
+      <DictionaryLookup />
       <details>
         <summary className="cursor-pointer font-semibold">Session diagnostics</summary>
         <dl className="mt-2 grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1">
