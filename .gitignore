@@ -8,3 +8,6 @@ next-env.d.ts
 /public/models/
 /public/worklets/
 /public/vendor/
+/supabase/.temp/
+/supabase/.branches/
+/supabase/.env*

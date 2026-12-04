@@ -20,3 +20,5 @@ prototype/index.html
 # Repository-only files
 /*.md
 tests/
+supabase/
+scripts/verify-access.mjs
