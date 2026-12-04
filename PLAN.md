@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** Stage 2A verified locally. Stage 2B awaits approval.
+**Status:** Stage 2B passed local verification. Stage 2C awaits approval.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -60,6 +60,8 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 **2A evidence.** Record the resolved versions and results of `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. Visit `http://localhost:3000/transcribe` with `npm run dev`, then stop dev and repeat with `npm start` after building. Confirm a fresh load requests no microphone and explicit initialization passes the runtime checks. Report installation, bundling and actual browser outcomes separately.
 
 ### 2B. Engine extraction and behavioral comparison
+
+**Passed.** The December 3 checkpoint entry in §12 records parity tests, browser runs and independent verification steps.
 
 | Owner in the application | Source of behavior | Verification |
 |---|---|---|
@@ -246,3 +248,27 @@ At the end of each stage, append a dated entry to the implementation log below. 
 5. Inspect `src/app/transcribe/`, `public/workers/whisper-check.js` and `scripts/prepare-assets.mjs` for the test inputs, worker options and asset sources.
 
 **Next checkpoint.** Await approval for 2B. Live microphone transcription, engine parity and the protected HTTPS preview remain for 2B/2C. V-03 and the release checks are still open.
+
+### 2026-12-03 — Stage 2B / transcription engine migration
+
+**Status.** Passed the local 2B checkpoint. Before implementation the owner independently observed all three Stage 2A checks passing in development and production and approved 2B. The live workspace now runs at `/transcribe`. The original three-check screen is available at `/compatibility`.
+
+**Implementation.** The framework-independent modules in `src/lib/transcription/` own capture, PCM framing, per-frame Silero state, speech segmentation, the worker client, inference queues and session lifecycle. The React hook in `src/hooks/use-transcription.ts` subscribes to text/status/diagnostic snapshots and releases the engine on unmount. Both routes share the same Silero adapter and pinned module worker. No new packages were required. The worklet and model bytes still come from the preserved prototype. `git diff c06bf5c --exit-code -- prototype` returned 0.
+
+**Behavior.** Start opens the selected or default microphone after model initialization. A failed start preserves the previous draft. Stop releases the microphone, drains the VAD and existing Whisper work, pads the final partial frame, drains VAD, flushes speech and drains Whisper again. Models stay loaded across starts within the workspace. Closing the worklet port can still discard messages in transit at Stop. The padding and drain assertions cover samples delivered to the assembler. Frame/drop counters cannot detect messages that never arrived.
+
+**Automated evidence.** `npm test` passed all 29 cases using Node's built-in test runner. Tests compared segment samples, metadata and order with the frozen segmenter and checked partial-frame ownership/padding, both in-flight-inclusive caps, gap recovery, inference failure, retry, worker message IDs/transfers, 300 s initialization and 60 s inference deadlines, shutdown under load and disposal during pending operations. `npm run lint`, `npm run typecheck` and `npm run build` passed. The production build generated both application routes.
+
+**Browser evidence.** A local Playwright driver used Edge 158.0.4370.45 with real WebGPU Whisper, WASM Silero, and a virtual input playing the synthesized sentence “The library is open today.” Development and production both produced captions. In the comparison run, the prototype produced “The brewery is open today.” Development produced “The library is open today.” Production produced the prototype wording. Each of those three runs finished with one completed segment, both queues empty and zero reported drops or errors. An earlier development run also captured a trailing “The” from the looping fixture. This timing-sensitive speech check establishes the working audio path. Exact segmentation comparisons use identical frame inputs in the automated suite.
+
+**Lifecycle evidence.** In each app build the page opened without requesting capture. Canceling a restart kept the draft. A simulated permission denial on a confirmed restart also kept the draft. A successful restart with an enumerated virtual device reused the single Whisper worker. After stopping the first session and navigating away during the second, both tracks were ended, the worker terminated and returning showed an idle, empty workspace. Production's separate compatibility check passed all three steps with Silero probability 0.0120 and no further microphone acquisition. Physical microphones and hosted HTTPS remain for the 2C acceptance run.
+
+**Independent verification.** From the repository root with Node 24.18.0 and npm 11.16.0:
+
+1. Run `npm ci`, `npm test`, `npm run lint`, `npm run typecheck` and `npm run dev`. Open `http://localhost:3000/transcribe` in a WebGPU-capable Edge or Chrome profile. The initial state should be **Idle** with no microphone prompt.
+2. With consent, choose **System default** or an available input, start transcription and approve microphone access. Speak a short non-sensitive sentence and pause. Check that the page shows **Listening** only after capture opens, then displays finalized words. Click **Stop transcription**. Expect **Stopped**, the browser microphone indicator off, and empty queues with zero nominal drops/errors under **Session diagnostics**. Stop once during speech to observe finalization.
+3. Click Start with a draft, then cancel the confirmation. Expect the draft to stay. Confirm a restart, speak again and stop. To check failed-start retention, deny microphone permission on a restart and confirm the prior draft is still visible. Restore permission to continue.
+4. During another session, open **Browser compatibility** and confirm departure. Check microphone release. Run the synthetic compatibility check and expect three **Passed** rows. Return using **Transcription workspace** and expect an idle session. For comparison, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory prototype` in another terminal and visit `http://localhost:8000/`.
+5. Stop development with Ctrl+C. Run `npm run build` followed by `npm start`, and repeat at `http://localhost:3000/transcribe`. Stop local servers with Ctrl+C.
+
+**Next checkpoint.** Obtain approval for 2C before integrated browser acceptance and a protected HTTPS preview. V-03 and the deployment/privacy release checks remain open.
