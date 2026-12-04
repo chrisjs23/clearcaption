@@ -1,0 +1,22 @@
+# Local configuration and build output
+.env*
+.aws/
+.agents/
+.codex/
+.vercel/
+.next/
+node_modules/
+*.tsbuildinfo
+*:Zone.Identifier
+
+# npm run build regenerates these from the lockfile and the two prototype inputs.
+public/vendor/
+public/models/
+public/worklets/
+prototype/*.js
+!prototype/pcm-processor.js
+prototype/index.html
+
+# Repository-only files
+/*.md
+tests/

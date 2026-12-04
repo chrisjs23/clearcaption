@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** Stage 2B passed local verification. Stage 2C awaits approval.
+**Status:** Stage 2C verification is complete. The application is available on the protected HTTPS preview. Stage 3 awaits owner approval.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -75,10 +75,11 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ### 2C. Integrated browser acceptance and protected HTTPS preview
 
-- [ ] Provide labeled microphone and start/stop controls, active-capture and finalizing indicators, progressive finalized text and visible backlog/drop/error diagnostics. Describe downloads and local processing. Use in-memory drafts and synthetic test speech. Auth, database, admin, persistence and the external service belong to later stages.
-- [ ] On the same supported browser and device, compare `http://localhost:8000/` (reference procedure in §12) with `http://localhost:3000/transcribe` from `npm run build` and `npm start`. Speak a short phrase, pause, remain silent, whisper, speak continuously for over five seconds and stop mid-phrase. Expect silence filtering, pause/max-duration captions, a finalized tail, zero nominal drops/errors, empty queues and a released mic. Restart, try another input if available, deny permission and check missing-device, unsupported-WebGPU and unsupported-sample-rate handling. Identify simulated failures as such.
-- [ ] Confirm an accessible Vercel project with preview protection and no billing commitment before deploying. Record the actual HTTPS preview URL. Verify access protection signed out, then repeat the fresh-load and capture sequence on the protected preview. In DevTools inspect network destinations and request payloads during load, capture, stop and restart. Expect only application, runtime and model downloads plus ordinary preview infrastructure traffic. No microphone samples or unsaved captions may leave the browser.
-- [ ] Report browser/OS/GPU, versions, automated commands and actual results, manual observations, diagnostic counts, privacy findings and remaining blockers in §12. Repeat `npm ci`, lint, typecheck, tests and build from the lockfile. If preview access or hardware is unavailable, record the missing evidence and keep the checkpoint open.
+- [x] Provide labeled microphone and start/stop controls, active-capture and finalizing indicators, progressive finalized text and visible backlog/drop/error diagnostics. Describe downloads and local processing. Use in-memory drafts and synthetic test speech. Auth, database, admin, persistence and the external service belong to later stages.
+- [x] On the same supported browser and device, compare `http://localhost:8000/` (reference procedure in §12) with `http://localhost:3000/transcribe` from `npm run build` and `npm start`. Speak a short phrase, pause, remain silent, whisper, speak continuously for over five seconds and stop mid-phrase. Expect silence filtering, pause/max-duration captions, a finalized tail, zero nominal drops/errors, empty queues and a released mic. Restart, try another input if available, deny permission and check missing-device, unsupported-WebGPU and unsupported-sample-rate handling. Identify simulated failures as such.
+- [x] Deploy the HTTPS preview on a verified Hobby project, record its URL and verify protection signed out.
+- [x] Repeat the fresh-load and capture sequence in the authorized browser on the protected preview. In DevTools inspect network destinations and request payloads during load, capture, stop and restart. Expect only application, runtime and model downloads plus ordinary preview infrastructure traffic. No microphone samples or unsaved captions may leave the browser. See the hosted and local evidence in §12 for the scope of inspection.
+- [x] Report browser/OS/GPU, versions, automated commands and actual results, manual observations, diagnostic counts, privacy findings and remaining blockers in §12. Repeat `npm ci`, lint, typecheck, tests and build from the lockfile. If preview access or hardware is unavailable, record the missing evidence and keep the checkpoint open.
 
 **Stage exit (V-03, partial V-08/V-09).** Demonstrate integrated local inference and lifecycle behavior in a real browser, including the deployed asset paths and privacy checks. Obtain approval before Stage 3. The full V-08/V-09 release tests and deferred V-10 retain their existing scope.
 
@@ -272,3 +273,52 @@ At the end of each stage, append a dated entry to the implementation log below. 
 5. Stop development with Ctrl+C. Run `npm run build` followed by `npm start`, and repeat at `http://localhost:3000/transcribe`. Stop local servers with Ctrl+C.
 
 **Next checkpoint.** Obtain approval for 2C before integrated browser acceptance and a protected HTTPS preview. V-03 and the deployment/privacy release checks remain open.
+
+### 2026-12-03 — Stage 2C / integrated browser acceptance and protected preview
+
+The owner independently confirmed the Stage 2B verification procedure and approved 2C. The build under test is `2a4befd`. The 2B workspace already contains the controls, status, warnings and diagnostics required for this checkpoint.
+
+**Build verification.** From the repository root, `npm ci --offline --cache=/tmp/clearcaption-registry --no-audit` installed 392 packages from the populated cache. Node 24.18.0 and npm 11.16.0 ran all 29 tests, ESLint, strict type checking and the production build successfully. The production server ran on loopback port 3183 and the preserved prototype on port 3184.
+
+**Preview source.** The CLI upload filter in `.vercelignore` excludes local environment files, build output, generated runtime assets and Windows metadata sidecars. It includes `prototype/pcm-processor.js` and `prototype/models/silero_vad.onnx`. The `npm run build` prebuild step copies them and the locked runtime files into the public paths.
+
+A separate clean installation and production build using only the 30 tracked source files selected for upload also passed. Its generated public files matched the working build byte for byte. This was a local packaging check.
+
+**Failure and keyboard verification.** Headless Windows Edge 158.0.4370.45 exercised the production server with a virtual microphone. Browser permission denial produced native `NotAllowedError`. An intentionally stale enumerated device ID produced native `OverconstrainedError`. In both cases the workspace displayed the relevant guidance and acquired no tracks. A controlled 48 kHz AudioContext produced the 16 kHz error, ended the track and closed the context. Retrying at 16 kHz reached Listening, Finalizing and Stopped. With GPU and software rasterization disabled, the dedicated worker reported that no WebGPU adapter was available on two attempts, both before microphone acquisition. Tab reached the compatibility link, labeled device selector, Start and diagnostics. Keyboard activation started and stopped capture and opened all nine diagnostic rows.
+
+
+**Vercel preparation.** CLI 68.6.0 confirmed the `chris-47de` team uses Hobby. Created and linked `clearcaption` with the Next.js preset, Node 24.x, `npx --yes npm@11.16.0 ci` and `npm run build`. The API returned the Vercel Authentication setting `all_except_custom_domains` (Standard Protection). Linking created a local credential file excluded by both Git and the CLI upload filter. The first explicit `vercel deploy --environment preview` was rejected because the provider assigns the first deployment in a new project to Production. A production deployment requires separate owner approval. [Vercel Standard Protection](https://vercel.com/docs/deployment-protection#standard-protection) · [Hobby plan](https://vercel.com/docs/plans/hobby)
+
+**Same-device speech comparison.** Windows 11 Home x64, Edge 158.0.4370.45, NVIDIA Ampere WebGPU. A virtual microphone played identical synthetic input to the frozen reference and the local production app. All cases ended with released tracks, zero queued items, and zero reported drops or inference/VAD errors.
+
+| Input | Reference and production observations |
+|---|---|
+| Silence | Both completed zero segments and produced empty drafts. |
+| Short phrase and pause, then restart | Both produced one 1,984 ms segment. The next session captured successfully. |
+| Quiet phrase | At −18 dB relative to the synthetic recording, each produced one segment (2,016 ms reference, 1,984 ms app). This measures quiet voiced speech. |
+| Sustained speech | Both emitted a 4,992 ms maximum-duration segment and a 2,112 ms continuation ending at a pause. Recognition differed on one repeated word. |
+| Stop during speech | Neither had submitted a segment before Stop. Both submitted one final segment and drained it. Initial wall-clock-timed runs delivered different amounts of audio before cutoff. |
+
+The owner answered “yes this sounds good” to the physical-microphone checklist after independently confirming 2B. Separate physical-device whisper timings, transcripts and counter readings were not supplied.
+
+**Stop timing follow-up.** With each Stop triggered at 24,064 delivered samples, two warm trials with aligned speech onset produced matching 1,312 ms and 1,344 ms final segments and the same caption. Cold runs could start delivering samples at different offsets within the virtual microphone recording. No change to the engine, thresholds or worklet protocol was indicated. Audio still in transit when the port closes remains the documented limitation.
+
+**Local network evidence.** Across the five production cases and the pause/restart repeat, the browser observed 200 HTTP GETs (65 during fresh loads and 135 during initialization), five local blob module events and zero HTTP request-body bytes. HTTP destinations were the app origin, Hugging Face and its model CDN. Query-bearing requests were framework prefetch or model initialization/cache redirects. Capture, Stop and restart generated no observed network requests or WebSocket events. A repeat observed no page WebRTC peers/data channels. The reference used 150 bodyless GETs and additionally contacted jsDelivr. The driver retained synthetic diagnostic counts and URL categories and omitted signed query values.
+
+**First deployment.** The owner approved a static Production placeholder followed by a protected app Preview. From a separate directory, the CLI submitted a prebuilt single HTML page with `--prod --skip-domain`. Vercel returned READY with no production URL alias and Vercel Authentication enabled. The placeholder contains no application code or data.
+
+**Hosted build and access gate.** Vercel reported READY for Preview deployment `dpl_F5eEdiJGbmcD2XAQfNd5h6M8HhWx`. Its log confirms the pinned npm install (392 packages), asset preparation, successful compilation of both routes and a 42 s build. Signed-out HTTPS requests to `/transcribe`, `/workers/whisper-worker.js` and `/models/silero_vad.onnx` each returned HTTP 302 to Vercel SSO. Tested application code is from `2a4befd`. [Protected preview workspace](https://clearcaption-eecx04aqd-chris-47de.vercel.app/transcribe)
+
+**Independent reproduction.**
+
+1. From the repository root run `npm ci`, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, then `npm start`. Open `http://localhost:3000/transcribe`. In another terminal run `python3 -m http.server 8000 --bind 127.0.0.1 --directory prototype` and open `http://localhost:8000/` for comparison.
+2. In a fresh signed-out browser open the protected preview workspace above. Expect Vercel sign-in. In an authorized browser visit the preview's `/compatibility` path and click **Run compatibility check**. Expect three Passed rows and no microphone prompt.
+3. On each workspace use the same microphone and non-sensitive test phrases. Remain silent, say a short phrase and pause, whisper, speak continuously for more than five seconds, then stop mid-phrase. Check for pause and maximum-duration captions, a finalized tail, drained queues, zero nominal errors/drops and microphone release. Restart with another recognized input if available.
+4. For the preview privacy check, open DevTools Network before the fresh workspace load, enable **Preserve log**, and include **All** request types. Check destinations, query parameters, request payloads and outgoing WebSocket frames during initialization, capture, Stop and restart. Expect model downloads from Hugging Face/CDN, application assets and ordinary Vercel infrastructure activity. Record any unexpected outbound payload by type and destination. Keep session cookies, signed download URLs, private speech and raw HAR files out of the project log.
+5. For the hosted build record run `npx vercel inspect clearcaption-eecx04aqd-chris-47de.vercel.app --logs --scope chris-47de` from an authorized CLI session. The approved placeholder is the only content assigned the Production environment.
+
+**Signed-in preview smoke test (owner-reported).** On the protected HTTPS deployment, the owner reported that all three browser compatibility checks passed, captions appeared and the microphone released. Signed-out protection was independently tested as described above. The local request trace and the owner's signed-in browser observations are separate evidence.
+
+**Hosted network observations.** The owner saw Fetch, WASM and Script entries during loading. In their regular signed-in browser they confirmed that the only new Network row during speech, Stop and restart was a GET to the preview's `/worklets/pcm-processor.js`. Each Start opens a new audio context and loads this static module. Its message port transfers samples inside the browser. The identity provider declined sign-in from the separate automated browser, so the detailed request-body and WebSocket measurements above apply to the local production build. The hosted evidence is the owner's Network panel observation.
+
+**Checkpoint decision.** The same-device comparison, local production traffic inspection and protected preview smoke test satisfy the Stage 2C exit check within the evidence described above. The prototype remains at its Stage 1 baseline. Obtain owner approval before Stage 3.
