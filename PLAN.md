@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** The owner independently verified Stage 2C and approved Stage 3. Stage 3 passed against hosted Supabase and the locally served production application. Stage 4 awaits owner approval.
+**Status:** Stage 4 passed the V-04, V-05, V-06 and repeat V-02 checks on the local production build with hosted Supabase. Independent owner review and approval for Stage 5 are pending.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -110,22 +110,22 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ### 4A. Workspace and settings
 
-- [ ] Provide a simple landing/sign-in flow, authenticated navigation and `/transcribe` workspace (route names are proposed, not mandatory).
-- [ ] Build clear idle/loading/listening/finalizing/error states, input device selection, keyboard-accessible start/stop and visible recording indicator.
-- [ ] Show progressive finalized captions, adjustable text size, high contrast and optional auto-scroll. Avoid announcing the entire transcript on each update; use appropriate status semantics and test keyboard access/focus.
-- [ ] Persist accessibility preferences without exposing role fields. Allow completed draft editing/clearing, local `.txt` export and explicit save. Disclose administrative visibility and applicable consent/data flow before saving.
+- [x] Provide a simple landing/sign-in flow, authenticated navigation and `/transcribe` workspace (route names are proposed, not mandatory).
+- [x] Build clear idle/loading/listening/finalizing/error states, input device selection, keyboard-accessible start/stop and visible recording indicator.
+- [x] Show progressive finalized captions, adjustable text size, high contrast and optional auto-scroll. Avoid announcing the entire transcript on each update; use appropriate status semantics and test keyboard access/focus.
+- [x] Persist accessibility preferences without exposing role fields. Allow completed draft editing/clearing, local `.txt` export and explicit save. Disclose administrative visibility and applicable consent/data flow before saving.
 
 ### 4B. Transcript library
 
-- [ ] Implement list, detail, create, rename/edit and delete endpoints with input validation, authenticated ownership and consistent error handling. Use bounded list queries and return only needed fields.
-- [ ] Implement `/transcripts` and transcript detail/edit view, with confirmation for deletion and loading/empty/error states. Preserve unsaved draft if saving fails; avoid duplicate submissions.
-- [ ] Verify persistence across reload/sign-out and exact text export. Keep export local and independent of any external API.
+- [x] Implement list, detail, create, rename/edit and delete endpoints with input validation, authenticated ownership and consistent error handling. Use bounded list queries and return only needed fields.
+- [x] Implement `/transcripts` and transcript detail/edit view, with confirmation for deletion and loading/empty/error states. Preserve unsaved draft if saving fails; avoid duplicate submissions.
+- [x] Verify persistence across reload/sign-out and exact text export. Keep export local and independent of any external API.
 
 ### 4C. Admin dashboard
 
-- [ ] Implement `/admin` with cross-account profile and transcript visibility, counts and transcript detail. Keep cross-user operations read-only unless an approved requirement changes.
-- [ ] Verify admin route handlers and RLS separately from role-based navigation. Avoid exposing unnecessary account metadata or private authentication data.
-- [ ] Add API usage view only if straightforward and relevant to chosen integration.
+- [x] Implement `/admin` with cross-account profile and transcript visibility, counts and transcript detail. Keep cross-user operations read-only unless an approved requirement changes.
+- [x] Verify admin route handlers and RLS separately from role-based navigation. Avoid exposing unnecessary account metadata or private authentication data.
+- **Conditional, deferred to Stage 5.** Revisit an API usage view once the provider and quota units are known.
 
 **Checkpoint (V-04, V-05, V-06 plus repeat V-02):** Normal user can transcribe, customize, save, reload, edit, export and delete their records; admin can see test records across users; unauthorized data remains inaccessible. Demonstrate the whole flow from a clean sign-in. Core UI can be simple; no design polish should delay required functionality.
 
@@ -349,3 +349,31 @@ The owner completed the 2C reproduction steps on the protected preview and repor
 **Production app and real sessions.** A clean `npm ci` installed 407 packages. All 29 unit tests, lint, type checking and the production build passed with the hosted project settings. npm reported the existing ESLint 9 support warning and blocked a transitive protobufjs postinstall. The app ran on `http://127.0.0.1:3183`. The access verifier from step 5 passed using all three accounts and real Supabase Auth, PostgREST and Next.js APIs. Standard users saw only their own profiles and transcripts. Admin could read across accounts. Cross-user writes, role changes and ownership changes were denied. The current app endpoint supports transcript reads; cross-user mutation requests to it were rejected as unsupported methods. The database separately enforced the ownership rule on supported write operations. Repeat these route-level mutation tests when Stage 4 adds write endpoints. A final operator count found one admin, two standard users and zero saved transcripts.
 
 **Browser verification.** Automated Windows Edge 158.0.4370.45 testing of the local production app with the hosted accounts confirmed the signed-out redirect, accessible invalid-password error, successful sign-in and sign-out for both roles, standard-user access after a reload, direct standard-user admin page/API denial (404/403) and successful admin page and summary access (200). The admin API returned 401 after sign-out. A scan of 81 source and client-bundle files found zero matches for the generated demo passwords. The prototype matched its frozen baseline. The existing protected Vercel preview still serves Stage 2C. Stage 3 satisfies V-01, V-02 and the applicable part of V-08. The next checkpoint is Stage 4 with owner approval.
+
+**Independent owner verification.** The owner confirmed that the test accounts behaved as expected and that the administrator could open the admin page and see three profiles. From the repository root, the owner ran `node --env-file=.env.local --env-file=.env.stage3-test scripts/verify-access.mjs` against hosted Supabase and observed both PASS lines. Afterward, the owner inspected the tables in the Supabase dashboard and found three profiles (one admin and two standard users) and zero transcripts, confirming cleanup of the test records.
+
+### 2026-12-04 — Stage 4 workspace, transcript library and administration
+
+The owner approved Stage 4 after independently verifying Stage 3 and confirming that a user can export a draft without saving. The workspace keeps finalized text editable in browser memory. **Export .txt** creates a local file, including when the title is empty. **Save transcript** requires a title and discloses Supabase storage and administrator access. Preferences for caption size, contrast and auto-scroll apply immediately and persist to the signed-in profile when explicitly saved.
+
+The personal library lists the owner's records in pages of 25. Owners can open, edit, rename, export and delete a record after confirmation. The administrator view includes profile and saved transcript counts, paginated lists, ownership, profile details and read-only access to another person's saved record. Stage 4 adds no runtime packages. API usage reporting remains conditional on the Stage 5 provider decision.
+
+**Schema and verification.** The CLI dry run on `clearcaption-dev` listed only `20261204000200_transcript_save_requests.sql`. The migration was applied with `supabase db push --remote --skip-vault --yes`. It adds an optional request UUID and a unique index scoped to its owner. Existing records remain valid. A retry can recover a committed save after a lost response. Ownership and role checks use the signed-in user's database session.
+
+All 33 unit tests, ESLint, strict type checking and the production build passed. The five live access-verifier checks passed against hosted Supabase and the local production app on port 3184. They covered role isolation, anonymous and cross-origin denial, owner-only writes, invalid input, concurrent saves returning one record ID, pagination, preferences and cleanup. The verifier uses synthetic accounts and restores the preferences it changes.
+
+**Independent verification.**
+
+1. With the existing development project settings in `.env.local`, run `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`. To start a fresh server use `npm start -- --hostname 127.0.0.1 --port 3184`. Open `http://127.0.0.1:3184/transcribe` and sign in as a standard demo user. The earlier hosted preview is the Stage 2C build.
+2. Open **Caption preferences** using the keyboard. Change the size, contrast and auto-scroll, then select **Save preferences**. Sign out and sign back in. Verify the choices persist and affect live captions. Start capture, speak a synthetic phrase, pause and stop. Expect a released mic and an editable draft.
+3. Record the current number of rows in Supabase's `transcripts` table. Edit the draft to include two lines and a non-ASCII character, leave the title empty, and click **Export .txt**. Open the downloaded file, compare its text and line breaks, and refresh the Supabase table. The count should stay the same. The draft should remain available.
+4. Enter a synthetic title and select **Save transcript**. Open **My transcripts**, reload, and reopen the saved entry after signing out and back in. Edit the title and text, save, then export the saved version and compare it. With the admin account, open **Administration**, locate the same entry and its owner, and confirm the cross-user detail is read-only. Return as the owner, cancel a deletion once, then confirm deletion. The entry should disappear. Restore your initial preferences.
+5. To repeat the five automated API and database checks with the local app running, use `CLEARCAPTION_TEST_APP_URL=http://127.0.0.1:3184 node --env-file=.env.local --env-file=.env.stage3-test scripts/verify-access.mjs`. Use the three dedicated demo accounts. Temporary transcripts are removed after the run.
+
+**Browser evidence.** Automated Windows Edge 158.0.4370.45 checks on the local production build used a virtual microphone playing synthetic speech, real WebGPU transcription and the three hosted demo accounts. Keyboard activation started capture. Longer captions stayed in place with auto-scroll disabled and scrolled with it enabled in an overflowing caption area. Preferences survived sign-out and sign-in. Stop finalized the draft with empty queues and zero reported drops or errors.
+
+With an empty title, Export downloaded `transcript.txt` containing the exact edited UTF-8 text and line breaks. The browser observed zero outgoing HTTP requests or WebSocket messages during that export. The saved transcript count stayed at zero. A controlled HTTP 503 on Save preserved the edited title and text. An explicit retry created one record with a positive duration. Renaming, editing, reloading and signing back in preserved the changes. Exporting the saved record returned the expected bytes. The administrator opened the read-only detail, and a different standard user could neither list nor open it. Canceling deletion kept the record and confirming removed it. The final database count was zero, and the original preferences were restored.
+
+**Restart and clear regression.** The workspace now displays live text only during capture and finalization. An Edge rerun on the final production build confirmed visible keyboard focus, real microphone-fixture captions and draft preservation when restart was canceled. During a controlled microphone denial, the opening state showed no stale captions, and the edited title and text returned intact. Canceling Clear preserved them. Confirming Clear emptied both, disabled export and kept the draft empty through a second failed restart. The rerun made no database writes.
+
+**Checkpoint decision.** Stage 4 passed V-04, V-05, V-06 and repeat V-02. The functioning prototype and its model, segmentation and queue settings are unchanged. Stop here for independent review before Stage 5.

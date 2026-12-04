@@ -1,26 +1,64 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranscription } from "../../hooks/use-transcription";
 import { SignOutButton } from "../sign-out-button";
+import { CaptionPreferences, defaultPrefs, type Preferences } from "./caption-preferences";
+import { DraftEditor, type DraftHandle } from "./draft-editor";
 
-export default function Workspace({ isAdmin }: { isAdmin: boolean }) {
+const sizes = { small: "text-base", medium: "text-xl", large: "text-3xl" };
+
+export default function Workspace({ isAdmin, initialPreferences }: {
+  isAdmin: boolean; initialPreferences: Preferences | null;
+}) {
   const { snapshot, devices, start, stop } = useTranscription();
   const [device, setDevice] = useState("");
+  const [prefs, setPrefs] = useState(initialPreferences ?? defaultPrefs);
+  const [duration, setDuration] = useState<number | null>(null);
+  const draft = useRef<DraftHandle>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const startedAt = useRef<number | null>(null);
   const listening = snapshot.status === "Listening";
-  const canStart = ["Idle", "Stopped", "Error"].includes(snapshot.status);
+  const live = listening || snapshot.status === "Finalizing";
+  const editable = snapshot.status === "Stopped" || snapshot.status === "Error";
+  const canStart = editable || snapshot.status === "Idle";
   const loss = snapshot.vadErrors + snapshot.inferenceErrors + snapshot.droppedFrames + snapshot.droppedSegments;
+  const captionClass = sizes[prefs.caption_size] + (prefs.high_contrast ? " border-black bg-black text-white" : " border-teal-900/30 bg-white text-slate-900");
+
+  useEffect(() => {
+    if (listening) startedAt.current = performance.now();
+  }, [listening]);
+
+  useEffect(() => {
+    const el = viewport.current;
+    if (el && prefs.auto_scroll && live) el.scrollTop = el.scrollHeight;
+  }, [snapshot.transcript, prefs.auto_scroll, prefs.caption_size, live]);
+
+  useEffect(() => {
+    if (canStart) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [canStart]);
 
   function toggle() {
-    if (listening) void stop();
-    else if (!snapshot.transcript || window.confirm("Start a new session and discard the current draft?")) {
+    if (listening) {
+      const startTime = startedAt.current;
+      setDuration(startTime === null ? null : Math.round((performance.now() - startTime) / 1000));
+      void stop();
+    } else if (!draft.current?.isSaving() && (!draft.current?.hasUnsavedDraft() ||
+      window.confirm("Start a new session and discard the current draft?"))) {
       void start(device);
     }
   }
 
   function confirmLeave() {
-    return (canStart && !snapshot.transcript) || window.confirm("Leave this workspace and discard this session?");
+    if (draft.current?.isSaving()) return false;
+    return (canStart && !draft.current?.hasUnsavedDraft()) || window.confirm("Leave this workspace and discard this session?");
+  }
+  function guardLink(event: { preventDefault: () => void }) {
+    if (!confirmLeave()) event.preventDefault();
   }
 
   return (
@@ -28,19 +66,16 @@ export default function Workspace({ isAdmin }: { isAdmin: boolean }) {
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <p className="font-semibold text-teal-800">ClearCaption</p>
         <nav aria-label="Account and workspace" className="flex flex-wrap items-center gap-4">
-          <Link href="/compatibility" className="underline" onNavigate={event => {
-            if (!confirmLeave()) event.preventDefault();
-          }}>Browser compatibility</Link>
-          {isAdmin && <Link href="/admin" className="underline" onNavigate={event => {
-            if (!confirmLeave()) event.preventDefault();
-          }}>Administration</Link>}
+          <Link href="/transcripts" className="underline" onNavigate={guardLink}>My transcripts</Link>
+          <Link href="/compatibility" className="underline" onNavigate={guardLink}>Browser compatibility</Link>
+          {isAdmin && <Link href="/admin" className="underline" onNavigate={guardLink}>Administration</Link>}
           <SignOutButton confirmLeave={confirmLeave} />
         </nav>
       </header>
       <h1 className="text-4xl font-semibold tracking-tight">Live transcription</h1>
       <p className="my-4 max-w-xl leading-relaxed">
         Speech is processed on this device. The first session downloads Whisper from Hugging Face.
-        Get participants’ consent before starting. Your draft stays in this tab.
+        Get participants’ consent before starting. Your draft stays in this tab until you save or export it.
       </p>
       <label className="block font-semibold" htmlFor="microphone">Microphone</label>
       <div className="my-2 flex flex-wrap items-center gap-3">
@@ -56,9 +91,14 @@ export default function Workspace({ isAdmin }: { isAdmin: boolean }) {
         </button>
       </div>
       <p role="status" className="my-4">{snapshot.status}{snapshot.error && ` · ${snapshot.error}`}</p>
-      <section aria-labelledby="caption-title" className="my-6 min-h-36 rounded border border-teal-900/20 bg-white p-5">
-        <h2 id="caption-title" className="mb-3 font-semibold">Captions</h2>
-        <p className="whitespace-pre-wrap text-xl">{snapshot.transcript}</p>
+      <CaptionPreferences value={prefs} onChange={setPrefs} initiallyUnavailable={!initialPreferences} />
+      <section aria-labelledby="caption-title" className="my-6">
+        <h2 id="caption-title" className="mb-2 text-xl font-semibold">Captions</h2>
+        {!editable && <div ref={viewport} role="region" aria-label="Live captions" tabIndex={0}
+          className={`min-h-36 max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border p-5 leading-relaxed ${captionClass}`}>
+          {live ? snapshot.transcript : ""}
+        </div>}
+        {!live && <DraftEditor ref={draft} transcript={snapshot.transcript} duration={duration} hidden={!editable} captionClass={captionClass} />}
       </section>
       {loss > 0 && <p role="alert">Some audio may not have been transcribed.</p>}
       <details>

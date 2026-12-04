@@ -33,9 +33,10 @@ async function readJson(response) {
   }
 }
 
-async function verifyApp(app, a, b, admin, fixtureId) {
-  function send(path, actor, method = "GET", body) {
+async function verifyApp(app, a, b, admin, fixtureId, title, requestId) {
+  function send(path, actor, method = "GET", body, requestOrigin = app.origin) {
     const headers = {};
+    if (method !== "GET") headers.Origin = requestOrigin;
     if (actor) headers.Cookie = actor.cookie;
     if (body) headers["Content-Type"] = "application/json";
     return fetch(new URL(path, app), {
@@ -65,9 +66,67 @@ async function verifyApp(app, a, b, admin, fixtureId) {
   for (const actor of [a, admin]) {
     const update = await send(path, actor, "PATCH", { content: "Unexpected write" });
     const deletion = await send(path, actor, "DELETE");
-    check([403, 404, 405].includes(update.status) && [403, 404, 405].includes(deletion.status), "App routes must block cross-user mutations.");
+    check(update.status === 404 && deletion.status === 404, "Same-origin cross-user writes must be denied without revealing the record.");
   }
-  console.log("PASS: local workspace redirect, app API authentication, admin summary, transcript lookup and cross-user mutation denial.");
+  console.log("PASS: local workspace redirect, app API authentication, admin summary, transcript lookup and same-origin cross-user mutation denial.");
+
+  const collection = "/api/transcripts";
+  const save = { title, content: "Stage 4 repeated save.", duration_seconds: 1, request_id: requestId };
+  check((await send(collection, null, "POST", save)).status === 401, "Signed-out saves must fail.");
+  check((await send(collection, a, "POST", save, "https://outside.example")).status === 403, "Cross-origin saves must fail.");
+  check((await send(collection, a, "POST", { ...save, owner_id: b.id })).status === 400, "Save ownership must be server-assigned.");
+  check((await send(collection, a, "POST", { ...save, title: " " })).status === 400, "Blank titles must be rejected.");
+  check((await send(collection, a, "POST", { ...save, duration_seconds: -1 })).status === 400, "Negative durations must be rejected.");
+
+  const post = () => send(collection, a, "POST", save);
+  const [first, second] = await Promise.all([post(), post()]);
+  check([first.status, second.status].sort().join(",") === "200,201", "Concurrent identical saves must create exactly one record.");
+  const one = await readJson(first);
+  const two = await readJson(second);
+  check(one?.id && one.id === two?.id, "A retried save must return the original ID.");
+  const conflict = await send(collection, a, "POST", { ...save, content: "Changed after retry" });
+  check(conflict.status === 409 && (await readJson(conflict))?.id === one.id, "Changed requests must identify the existing owned record.");
+
+  const savedPath = collection + "/" + one.id;
+  check((await send(savedPath, a, "PATCH", { owner_id: b.id })).status === 400, "Editing ownership must fail.");
+  check((await send(savedPath, a, "PATCH", { content: " " })).status === 400, "Blank edited text must be rejected.");
+  const edit = { title: title + " edited", content: "Owner edit, with a newline.\nSecond line." };
+  const changed = await send(savedPath, a, "PATCH", edit);
+  check(changed.status === 200 && (await readJson(changed))?.id === one.id, "The owner must be able to edit the saved record.");
+  const readBack = await readJson(await send(savedPath, a));
+  check(readBack?.title === edit.title && readBack.content === edit.content && readBack.duration_seconds === 1, "Edited content must round-trip intact.");
+  check((await send(savedPath, a, "DELETE")).status === 204 && (await send(savedPath, a)).status === 404, "The owner must be able to delete the saved record.");
+
+  check((await send(collection + "?page=0", a)).status === 400, "Invalid page numbers must be rejected.");
+  const firstPage = await readJson(await send(collection, a));
+  const secondPage = await readJson(await send(collection + "?page=2", a));
+  check(firstPage?.transcripts.length === 25 && firstPage.hasMore && secondPage?.transcripts.length > 0, "Lists must paginate at 25 summaries.");
+  const seen = [...firstPage.transcripts, ...secondPage.transcripts];
+  check(seen.every(row => row.owner_id === a.id && !("content" in row)) &&
+    new Set(seen.map(row => row.id)).size === seen.length, "List pages must contain distinct, owned summaries.");
+  console.log("PASS: same-origin writes, input validation, concurrent save retry, owner edit/delete and paginated personal library.");
+
+  const settingsPath = "/api/preferences";
+  const current = await send(settingsPath, a);
+  const previous = await readJson(current);
+  check(current.status === 200 && typeof previous?.auto_scroll === "boolean", "Could not read preferences for restoration.");
+  const preferences = {
+    caption_size: previous.caption_size === "large" ? "small" : "large",
+    auto_scroll: !previous.auto_scroll,
+    high_contrast: !previous.high_contrast,
+  };
+  try {
+    check((await send(settingsPath, a, "PATCH", { ...preferences, role: "user" })).status === 400, "Preference changes must reject role fields.");
+    check((await send(settingsPath, a, "PATCH", { ...preferences, id: b.id })).status === 400, "Preference changes must reject supplied user IDs.");
+    const updated = await send(settingsPath, a, "PATCH", preferences);
+    const reloaded = await readJson(await send(settingsPath, a));
+    check(updated.status === 200 && Object.entries(preferences).every(([key, value]) => reloaded?.[key] === value),
+      "Preference changes must persist for the authenticated user.");
+  } finally {
+    const restore = await send(settingsPath, a, "PATCH", previous);
+    check(restore.status === 200, "Failed to restore the test user's caption preferences.");
+  }
+  console.log("PASS: own preference changes persist, protected fields are rejected and original preferences restored.");
 }
 
 async function verify() {
@@ -115,6 +174,7 @@ async function verify() {
   const sessions = [];
   // A unique title lets cleanup recover an insert even if the response was interrupted.
   const title = `ClearCaption access test ${randomUUID()}`;
+  const requestId = randomUUID();
   const fixtures = { title: `eq.${title}`, select: "id,owner_id" };
   let writesStarted = false;
   try {
@@ -176,7 +236,13 @@ async function verify() {
     const all = rows(await data("transcripts", admin, fixtures), "List all three synthetic transcripts");
     check(all.length === 3 && ids.every((id) => all.some((row) => row.id === id)), "Admin must read every fixture.");
     const bFixture = { id: `eq.${ids[1]}`, ...fixtures };
-    if (app) await verifyApp(app, a, b, admin, ids[1]);
+    if (app) {
+      // Exercise a real second page. Every synthetic row carries this run's cleanup title.
+      const extra = Array.from({ length: 25 }, () => ({ title, content }));
+      const seeded = await data("transcripts", a, { select: "id" }, "POST", extra);
+      check(rows(seeded, "Create pagination fixtures").length === extra.length, "Pagination fixture count differs.");
+      await verifyApp(app, a, b, admin, ids[1], title, requestId);
+    }
     noRows(await data("transcripts", a, bFixture), "User A must not read user B's fixture by ID.");
     denied(await data("transcripts", a, {}, "POST", { title, content, owner_id: b.id }), "Creating under another owner must fail");
     denied(await data("transcripts", a, { id: `eq.${ids[0]}` }, "PATCH", { owner_id: b.id }), "Updating ownership must fail");
@@ -196,10 +262,17 @@ async function verify() {
     const cleanupErrors = [];
     for (const actor of sessions) {
       if (writesStarted) {
-        try {
-          rows(await data("transcripts", actor, { ...fixtures, owner_id: `eq.${actor.id}` }, "DELETE"), "Fixture cleanup failed");
-        } catch {
-          cleanupErrors.push("fixture cleanup");
+        const filters = [fixtures];
+        if (app && actor === sessions[0]) {
+          // This row can be renamed, so clean it by its immutable request identifier too.
+          filters.push({ client_request_id: `eq.${requestId}` });
+        }
+        for (const filter of filters) {
+          try {
+            rows(await data("transcripts", actor, { ...filter, owner_id: `eq.${actor.id}` }, "DELETE"), "Fixture cleanup failed");
+          } catch {
+            cleanupErrors.push("fixture cleanup");
+          }
         }
       }
       try {
