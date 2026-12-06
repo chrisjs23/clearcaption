@@ -88,7 +88,7 @@ where usage_day = (now() at time zone 'UTC')::date;
 
 ## Verify and present
 
-The December 6 release passed all 39 unit tests, lint, type checking and the production build. The production browser and database checks covered captioning, privacy, transcript management and role isolation. The owner confirmed the live dictionary on the protected Preview. A human lookup on Production remains open. For a new build, repeat the checks below from the repository root, then verify the deployed site in a browser.
+The December 6 release passed all 39 unit tests, lint, type checking and the production build. The production browser and database checks covered captioning, privacy, transcript management and role isolation. On the presentation laptop, the owner independently confirmed that the production browser compatibility checks passed and that transcription and live dictionary lookup worked. For a new build, repeat the checks below from the repository root, then verify the deployed site in a browser.
 
 ```sh
 npm test
