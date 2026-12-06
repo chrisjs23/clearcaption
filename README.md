@@ -10,7 +10,7 @@ ClearCaption turns English speech into on-screen captions for people following a
 
 The verified presentation configuration is Windows 11 Home x64, Microsoft Edge 158 (production test on 158.0.4370.61) and an NVIDIA GeForce RTX 3060. Use HTTPS or localhost, a WebGPU-capable browser and adapter, an available microphone and a browser that supports AudioWorklet at 16 kHz. Allow microphone access when you choose **Start**. In a fresh browser profile, allow time and internet access for the first model download. Run **Browser compatibility** to check the audio worklet, Silero and Whisper before starting capture.
 
-Captions appear after a natural pause (about half a second) or about five seconds of continuous speech. **Stop** finalizes pending speech and releases the microphone. The page can retain loaded models for a restart. Recognition can miss quiet speech and repeat or mishear words at boundaries. The app has no CPU fallback. Broad mobile support, word-level accuracy and long-session stability are outside the tested baseline. See the [verification history](PLAN.md) for the hardware, inputs and results of individual runs.
+Captions appear after a natural pause (about half a second) or about five seconds of continuous speech. **Stop** finalizes pending speech and releases the microphone. The page can retain loaded models for a restart. Recognition can miss quiet speech and repeat or mishear words at boundaries. The app has no CPU fallback. A 15-minute production run on the presentation GPU finalized 171 segments with zero reported errors or drops and restarted successfully. Sessions longer than 15 minutes, broad mobile support and word-level accuracy remain unverified. [Stability measurements](docs/stability-samples.csv) See the [verification history](PLAN.md) for the hardware, inputs and results of individual runs.
 
 ## What leaves the browser
 
@@ -25,6 +25,8 @@ Captions appear after a natural pause (about half a second) or about five second
 Obtain participants’ consent before transcribing. Use synthetic text and dedicated accounts for demonstrations. Deleting a saved transcript removes the active record. Previously downloaded files and operator-created backups have independent lifetimes. Supabase documents daily managed backups on its paid plans and recommends off-site exports for Free projects. The demo uses Free and makes no promise of a fixed backup retention or recovery window. [Supabase backup policy](https://supabase.com/docs/guides/platform/backups)
 
 ## Run locally
+
+On Windows, clone into the WSL Linux filesystem (for example, under `~/projects`) and run these commands there. The historical prototype includes a tracked filename containing a colon. Open the app in Windows Edge to use the presentation machine’s GPU and microphone.
 
 1. Use Node **24.18.0** (also in `.nvmrc`) and npm **11.16.0**. From the repository root, run `npm ci` and `cp .env.example .env.local`.
 2. Configure a Supabase project with the schema and accounts described below. In the ignored `.env.local`, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the project URL and its publishable key. Set `MERRIAM_WEBSTER_API_KEY` to the server-only Learner’s Dictionary key for a live lookup. The app uses the signed-in user’s database permissions.

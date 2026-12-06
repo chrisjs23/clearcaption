@@ -159,15 +159,16 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ### 6B. Deferred validation (time permitting after required functionality)
 
-- [ ] V-10: Run a 15–30 minute continuous speech/video-driven session. Log GPU memory with `nvidia-smi`, browser/system memory via OS metrics and application diagnostics (queue/drop/error counters and inference times). Record baseline, active, stopped and restart phases. Retained model memory after stop is expected; investigate sustained growth rather than requiring return to pre-load baseline.
-- [ ] Test simultaneous speech/background noise and difficult speech; capture observed limitations. Avoid claiming a formal accuracy percentage without reference transcripts and evaluation.
-- [ ] Consider only evidence-driven fixes. Do not add provisional captions, overlap, CPU fallback or additional workers solely to fill time. If V-10 cannot be run, document the unverified stability risk and do not call it passed.
+- [x] V-10: Run a 15–30 minute continuous speech/video-driven session. Log GPU memory with `nvidia-smi`, browser/system memory via OS metrics and application diagnostics (queue/drop/error counters and inference times). Record baseline, active, stopped and restart phases. Retained model memory after stop is expected; investigate sustained growth rather than requiring return to pre-load baseline.
+- [x] Test simultaneous speech/background noise and difficult speech; capture observed limitations. Avoid claiming a formal accuracy percentage without reference transcripts and evaluation.
+- [x] Consider only evidence-driven fixes. Do not add provisional captions, overlap, CPU fallback or additional workers solely to fill time. If V-10 cannot be run, document the unverified stability risk and do not call it passed.
 
 ### 6C. Documentation and handoff
 
 - [x] README: project purpose, screenshots if useful, setup, env variable names, migration/deployment steps, supported browser/hardware, model and library versions/licenses, privacy disclosures, external API and quotas, test commands/results and known limitations.
 - [x] Ensure `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md` and `PLAN.md` are included in the repo; update any stale overview decisions or clearly point to the current requirements. Keep test data synthetic.
-- [ ] Final release commit and working live URL. Provide GitHub repository and private admin/normal-user login details to the instructor.
+- [x] Publish the release commit to the approved private GitHub repository and verify the production HTTPS URL.
+- [ ] Deliver repository access, the live URL and private admin/standard-user login details to the instructor through the owner's submission channel.
 - [x] Prepare the presentation: business problem → local-first captioning demonstration → save/export → sign in as admin and show cross-user visibility → show normal user cannot access another account's record → demonstrate external API → explain security and remaining limitations.
 - [x] Prepare a short backup demo recording or screenshots with synthetic text if time permits. The [production workspace screenshot](docs/demo-workspace.png) shows captions from synthetic speech.
 
@@ -201,7 +202,7 @@ At the end of each stage, append a dated entry to the implementation log below. 
 | Admin cross-user writes | Read-only for other users’ transcripts | Verified in production UI, API and database |
 | Registration | Closed | Three dedicated demo accounts provisioned |
 | End-of-session audio | Known prototype potential loss of queued worklet messages | Review while migrating; test stop during speech and document residual risk |
-| Long-session resource usage | Deferred/unverified | V-10 after core release features; record hardware and limitations |
+| Long-session resource usage | V-10 passed for one 15-minute production session | Longer sessions, other devices and real-room conditions remain unverified |
 | Caption recognition errors | Known limitation | Preserve baseline; do not market as guaranteed accommodation replacement |
 | Cost exposure | Free/demo services configured | Monitor hosting usage and dictionary counters before the presentation |
 | Dependency drift | Known risk from older demo repository | Pin working versions and commit lockfile; test builds rather than inheriting obsolete dependencies |
@@ -421,4 +422,12 @@ The owner approved Stage 6 and a private source repository. Vercel deployed the 
 
 **Presentation accounts.** The standard handoff account owns *Listening practice*. A second standard account owns *Workshop agenda*. The actual production API returned each example to its owner and the administrator, and returned 404 to the other standard user. Setup, verification commands and the presentation walkthrough are in the [README](README.md). The operator's local ignored `.env.submission.txt` contains only the app/repository URLs and the two handoff logins (owner-only permissions). The owner will need to grant the instructor private repository access and deliver the login file through the private submission channel.
 
+**Release source verification.** GitHub confirmed the private repository and its default branch `main`. A fresh Linux checkout of release commit `0ec83eb`, without either private environment file, installed 407 packages and passed 39 tests, lint, type checking and the production build. npm reported the pinned ESLint version is out of support and skipped an unapproved optional install script for protobufjs. The final 92 Git-eligible files and 90 Vercel build-log lines contained no configured private values. The runtime log query returned no entries during the sampled window. The signed-out production dictionary route returned 401.
+
+**Accessibility and device checks.** In the deployed workspace the keyboard opened the preference panel and focused caption size. In an overflowing caption box, auto-scroll followed new text, held the reading position when disabled and resumed when enabled. Simulated microphone disconnection showed actionable feedback. A subsequent session opened and released the device.
+
 **Independent release check.** Open [the production workspace](https://clearcaption.vercel.app/transcribe) on the presentation machine with the standard account. Run **Browser compatibility**, then **Start**, speak a short synthetic phrase, pause and **Stop**. Expect three passing checks, finalized captions and microphone release. In **Dictionary lookup**, submit **caption** once. Verify definitions appear and the attribution reads “Merriam-Webster’s Learner’s Dictionary.” Optionally reproduce the usage-counter check with the README queries. Report the result before marking V-07 and V-09 complete on Production.
+
+**V-10 and difficult speech.** Windows Edge 158.0.4370.61 on a GeForce RTX 3060 Laptop GPU recorded a looped synthetic video audio stream for 15 minutes on Production. The fixture played speech at 1.33× speed with seeded pink noise after the opening four seconds. The browser harness supplied the decoded audio as a local MediaStream. The app ran its production worklet, VAD and Whisper pipeline. Stop finalized 171 segments (9,927 characters), released the stream and drained both queues. All eight selected fixture words appeared. Cumulative error and drop counters stayed at zero, and restart produced two segments. Unsaved audio and captions stayed local.
+
+The [20 measurement samples](docs/stability-samples.csv) cover baseline, listening, each active minute, stop and restart. Across active minutes 1–15 the latest inference took 208–774 ms and Edge working sets totaled 2,045–2,154 MiB. The browser measured 534 MiB before loading, 2,143 MiB at Stop and 2,145 MiB after restart/Stop. Total GPU usage ranged from 1,919–2,568 MiB across the minute samples. Windows RAM in use ranged from 9,728–14,697 MiB. Samples sum Windows working sets for the isolated Edge process tree, use OS total minus free memory for system usage and read device-wide memory from `nvidia-smi`. Shared pages can count twice. Other processes contributed to system/GPU measurements, including other brief release checks early in the run. Momentary backlogs between samples and behavior beyond 15 minutes remain unmeasured. This single test supports continuous processing under the synthetic conditions; speech accuracy across speakers and rooms remains unmeasured.
