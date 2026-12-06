@@ -3,5 +3,14 @@
   "project_id": "clearcaption-dev",
   "auth": {
     "enable_signup": false
+  },
+  "remotes": {
+    "production": {
+      "project_id": "detmkaqmetuhgqalqmwc",
+      "auth": {
+        "enable_signup": false,
+        "site_url": "https://clearcaption.vercel.app"
+      }
+    }
   }
 }

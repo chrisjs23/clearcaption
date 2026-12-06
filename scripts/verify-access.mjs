@@ -13,10 +13,11 @@ function required(name) {
   return value;
 }
 
-function origin(value, localOnly = false) {
+function origin(value, requireKnownApp = false) {
   const url = new URL(value);
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  check(!localOnly || loopback, "The test app URL must point to the local ClearCaption server.");
+  check(!requireKnownApp || loopback || url.origin === "https://clearcaption.vercel.app",
+    "Use the local ClearCaption server or the verified production origin for the app check.");
   check(url.protocol === "https:" || (loopback && url.protocol === "http:"), "Use HTTPS or loopback HTTP.");
   check(!url.username && !url.password && url.href === url.origin + "/", "Use a bare origin as the URL.");
   return url;
@@ -68,7 +69,7 @@ async function verifyApp(app, a, b, admin, fixtureId, title, requestId) {
     const deletion = await send(path, actor, "DELETE");
     check(update.status === 404 && deletion.status === 404, "Same-origin cross-user writes must be denied without revealing the record.");
   }
-  console.log("PASS: local workspace redirect, app API authentication, admin summary, transcript lookup and same-origin cross-user mutation denial.");
+  console.log("PASS: workspace redirect, app API authentication, admin summary, transcript lookup and same-origin cross-user mutation denial.");
 
   const collection = "/api/transcripts";
   const save = { title, content: "Stage 4 repeated save.", duration_seconds: 1, request_id: requestId };

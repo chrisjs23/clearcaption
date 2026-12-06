@@ -52,7 +52,7 @@ export function DictionaryLookup() {
       <summary className="cursor-pointer font-semibold">Dictionary lookup</summary>
       <div className="my-3 flex items-center gap-3">
         <Image src="/merriam-webster.png" alt="" width={50} height={50} unoptimized className="shrink-0" />
-        <p className="font-semibold">Merriam-Webster’s Learner’s Dictionary with Audio</p>
+        <p className="font-semibold">Merriam-Webster’s Learner’s Dictionary</p>
       </div>
       <p id="lookup-disclosure" className="mb-3">Choosing Look up sends only the word you enter to Merriam-Webster Inc. for a definition.</p>
       <form method="post" onSubmit={lookUp}>

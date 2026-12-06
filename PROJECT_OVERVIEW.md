@@ -1,5 +1,7 @@
 # ClearCaption — Local-First Speech Transcription and Accessibility
 
+This overview records the original project direction. Use [REQUIREMENTS.md](REQUIREMENTS.md) for the current requirements, [PLAN.md](PLAN.md) for verification and release status, and the [README](README.md) to run the application.
+
 ## 1. Project overview
 
 ClearCaption is a browser-based accessibility application that provides real-time speech-to-text transcription using a speech recognition model running locally on the user's device. The application is designed primarily to help individuals who are deaf or hard of hearing follow spoken conversations, lectures, meetings, and presentations.

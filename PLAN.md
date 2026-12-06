@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** Stage 4 passed the V-04, V-05, V-06 and repeat V-02 checks on the local production build with hosted Supabase. The owner independently verified Stage 4 and approved starting Stage 5. The owner selected Merriam-Webster’s Learner’s Dictionary. Stage 5B is deployed to the protected Preview. Automated and concurrency checks passed. V-07 awaits the owner’s manual lookup on that deployment.
+**Status:** Stage 6 deployed to Production on December 6. Automated production browser, database and access checks passed. The release gate awaits the owner’s production microphone and dictionary check. See the December 6 release record below.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -144,7 +144,7 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 - [x] Implement a server-only provider adapter and authenticated route. Validate payload/size and authorize referenced transcripts before reading them. Send only required data after clear disclosure and user action.
 - [x] Add concurrency-safe usage reservation/checks for per-user and application-wide limits, using database transactions or equivalent. Fail closed if quota accounting unavailable. Set conservative limits below verified free allowance; avoid unbounded retry and log only safe operational metadata.
 - [x] Implement clear quota/timeout/unavailable states. Keep primary captioning, transcript management and local export available independently.
-- [ ] Add automated tests with mocked provider responses for success, invalid/unauthorized request, quota exhausted, concurrency, provider failure. Make a real authenticated call in deployment to prove the requirement; avoid real private data in testing.
+- [x] Add automated tests with mocked provider responses for success, invalid/unauthorized request, quota exhausted, concurrency, provider failure. Make a real authenticated call in deployment to prove the requirement; avoid real private data in testing.
 
 **Checkpoint (V-07):** Instructor can exercise a working external feature, provider credentials are not visible in client requests or bundles, quota enforcement is tested, and core functionality survives outage. Record provider, API endpoint, free-plan constraints and test evidence. No API feature is considered complete based on mocks alone.
 
@@ -152,8 +152,8 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ### 6A. Production deployment
 
-- [ ] Deploy Next.js frontend and backend with the intended Vercel environment, and apply Supabase migrations to the correct database. Confirm env vars, auth redirect URLs, HTTPS, build outputs, runtime paths, permissions, model license/asset handling and hosting limits.
-- [ ] Provision synthetic demo data and the two handoff accounts. Verify both logins and normal user isolation on the deployed site. Keep demo credentials out of GitHub/README and logs.
+- [x] Deploy Next.js frontend and backend with the intended Vercel environment, and apply Supabase migrations to the correct database. Confirm env vars, auth redirect URLs, HTTPS, build outputs, runtime paths, permissions, model license/asset handling and hosting limits.
+- [x] Provision synthetic demo data and the two handoff accounts. Verify both logins and normal user isolation on the deployed site. Keep demo credentials out of GitHub/README and logs.
 - [ ] Execute V-01 through V-09 on the actual release candidate as appropriate. Record automated commands/results and manual browser evidence. Check network requests for raw audio or unexpected transcript uploads, unauthorized direct requests, role tampering, input validation and provider quota protections. Scan repository/current build and relevant history for secrets.
 - [ ] Verify fresh browser model initialization, microphone access, start/stop, save, reload, edit, export, admin visibility and real external API operation. Test supported browser/hardware configuration; document unsupported configurations honestly. A local development success alone does not establish production readiness.
 
@@ -165,11 +165,11 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 
 ### 6C. Documentation and handoff
 
-- [ ] README: project purpose, screenshots if useful, setup, env variable names, migration/deployment steps, supported browser/hardware, model and library versions/licenses, privacy disclosures, external API and quotas, test commands/results and known limitations.
-- [ ] Ensure `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md` and `PLAN.md` are included in the repo; update any stale overview decisions or clearly point to the current requirements. Keep test data synthetic.
+- [x] README: project purpose, screenshots if useful, setup, env variable names, migration/deployment steps, supported browser/hardware, model and library versions/licenses, privacy disclosures, external API and quotas, test commands/results and known limitations.
+- [x] Ensure `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md` and `PLAN.md` are included in the repo; update any stale overview decisions or clearly point to the current requirements. Keep test data synthetic.
 - [ ] Final release commit and working live URL. Provide GitHub repository and private admin/normal-user login details to the instructor.
-- [ ] Prepare the presentation: business problem → local-first captioning demonstration → save/export → sign in as admin and show cross-user visibility → show normal user cannot access another account's record → demonstrate external API → explain security and remaining limitations.
-- [ ] Prepare a short backup demo recording or screenshots with synthetic text if time permits. They do not replace the deployed application or role-testing credentials.
+- [x] Prepare the presentation: business problem → local-first captioning demonstration → save/export → sign in as admin and show cross-user visibility → show normal user cannot access another account's record → demonstrate external API → explain security and remaining limitations.
+- [x] Prepare a short backup demo recording or screenshots with synthetic text if time permits. The [production workspace screenshot](docs/demo-workspace.png) shows captions from synthetic speech.
 
 **Release gate:** All six challenge requirements (CH-01–06) satisfied; V-01–09 pass with credible evidence; required submission artifacts verified. Deferred V-10 and other non-MVP items may remain open, with limitations documented. Security, authorization, real API and deployment failures must be fixed or explicitly disclosed as blockers, not treated as optional enhancements.
 
@@ -194,16 +194,16 @@ At the end of each stage, append a dated entry to the implementation log below. 
 
 | Item | Status | Action |
 |---|---|---|
-| External API | Learner’s Dictionary selected; owner has the key | See the December 4 selection in §12. Verify the integration at V-07. |
+| External API | Learner’s Dictionary verified on the protected Preview | V-07 passed. Repeat on the Stage 6 release candidate. |
 | Passport domain / topic approval | Not confirmed in current context | Verify designation and approval; do not invent them |
-| Production worker/WASM/WebGPU | Unverified | Early HTTPS build and browser smoke test in Stage 2 |
-| Database/hosting accounts | Proposed, access not confirmed | Configure or request needed access at appropriate checkpoint |
-| Admin cross-user writes | Proposed read-only | Confirm against instructor expectations; keep backend/RLS consistent |
-| Registration | Proposed closed demo accounts | Do not enable public signup until deliberate decision and abuse controls |
+| Production worker/WASM/WebGPU | Verified on Windows Edge 158 and RTX 3060 | See the production browser results below |
+| Database/hosting accounts | Vercel Hobby and Supabase Free active | One demo backend serves Preview and Production |
+| Admin cross-user writes | Read-only for other users’ transcripts | Verified in production UI, API and database |
+| Registration | Closed | Three dedicated demo accounts provisioned |
 | End-of-session audio | Known prototype potential loss of queued worklet messages | Review while migrating; test stop during speech and document residual risk |
 | Long-session resource usage | Deferred/unverified | V-10 after core release features; record hardware and limitations |
 | Caption recognition errors | Known limitation | Preserve baseline; do not market as guaranteed accommodation replacement |
-| Cost exposure | Open until API and hosting verified | Non-billable plans where possible, quotas, rate limits, no automatic paid upgrades |
+| Cost exposure | Free/demo services configured | Monitor hosting usage and dictionary counters before the presentation |
 | Dependency drift | Known risk from older demo repository | Pin working versions and commit lockfile; test builds rather than inheriting obsolete dependencies |
 
 ## 12. Implementation log
@@ -399,4 +399,26 @@ The owner reproduced export without saving, observed new Supabase rows only on e
 
 **Browser and privacy evidence.** Windows Edge 158.0.4370.45 verified keyboard use, invalid input, success, no match, quota, timeout and provider outage with responses intercepted in the local production build. Prior to submission, no dictionary request was observed. During the simulated outage, synthetic microphone transcription, exact local text export, saving, reading, editing and deleting still worked. The test removed its synthetic transcript. Source files and local client build assets were checked for the configured dictionary key and no matches were found.
 
-**Deployment and independent verification.** Vercel reported READY for protected Preview deployment `dpl_8TK73T2b5t5DhNDiCpCU3HQcHW6s`. Its Supabase settings are scoped to Preview and the dictionary key is a sensitive Preview variable. A signed-out request to `/api/dictionary` received HTTP 302. For V-07, sign in to Vercel and then to a ClearCaption demo account. Open **Dictionary lookup**, type the ordinary test word **caption**, and click **Look up** once. Expect at least one definition. This action requires no microphone session or saved transcript. The live provider result is pending owner confirmation. [Stage 5 Preview workspace](https://clearcaption-9uxlu6jls-chris-47de.vercel.app/transcribe)
+**Deployment and independent verification.** Vercel reported READY for protected Preview deployment `dpl_8TK73T2b5t5DhNDiCpCU3HQcHW6s`. Its Supabase settings are scoped to Preview and the dictionary key is a sensitive Preview variable. A signed-out request to `/api/dictionary` received HTTP 302. For V-07, sign in to Vercel and then to a ClearCaption demo account. Open **Dictionary lookup**, type the ordinary test word **caption**, and click **Look up** once. Expect at least one definition. This action requires no microphone session or saved transcript. The owner confirmed that the deployed lookup returned correct definitions for “caption”. [Stage 5 Preview workspace](https://clearcaption-9uxlu6jls-chris-47de.vercel.app/transcribe)
+
+**Stage 5 checkpoint.** Following the owner’s live lookup, a read-only Supabase query returned one global attempt and one attempt summed across user counters for the UTC day. The owner independently confirmed in Supabase that their account showed one lookup used and nine remaining. Together with the recorded automated authorization, quota and outage checks, this completes V-07. Stage 6 requires separate approval.
+
+**December 6 display wording.** The lookup panel labels its definition source “Merriam-Webster’s Learner’s Dictionary.” ClearCaption displays text definitions. The upstream API product is [Merriam-Webster’s Learner’s Dictionary with Audio](https://dictionaryapi.com/products/api-learners-dictionary).
+
+
+### 2026-12-06 — Stage 6 production release candidate
+
+The owner approved Stage 6 and a private source repository. Vercel deployed the app to the production alias, deployment `dpl_3GcZqrvmc8KDnMQYKrfkMr1xefE7` (READY). The root redirects to the workspace, a signed-out workspace request redirects to the app’s sign-in page, sign-in returns 200, the admin API returns 401, and the AudioWorklet asset returns 200. An evaluator can reach sign-in without a Vercel account. [Production app](https://clearcaption.vercel.app) · [Private repository](https://github.com/chrisjs23/clearcaption)
+
+**Infrastructure.** Production has the two public Supabase settings and the sensitive server-side dictionary key. The linked Supabase Free demo database already had all three migrations. The reviewed, production-scoped Auth change set its Site URL to the production alias. A second config diff found zero declared differences, public signup remains closed and the additional redirect list is empty. Preview and Production share this backend and its daily quotas.
+
+| Verification | Result on release candidate |
+|---|---|
+| Build and source | Clean `npm ci`, 39 unit tests, ESLint, TypeScript and Next.js production build passed. The production dependency audit reported zero known advisories. A credential scan checked eight commits, the working tree, browser and prerendered output, and public assets. No matches. The reference prototype matches the original baseline. |
+| V-01, V-02, V-04, V-06 | Fresh Windows Edge 158.0.4370.61 checked sign-in/out, invalid password feedback, standard-user denial on admin routes, preference persistence and administrator read-only access. All five access-script groups passed on the production origin, including direct application and Supabase checks with three real demo sessions. Both rollback-only SQL suites passed on the shared demo database. |
+| V-03, V-05, V-08 | A fresh Edge profile passed all three compatibility checks without opening the microphone. Synthetic short and sustained speech produced three segments, initial silence produced none, stop drained both queues and released all tracks, and restart worked. Diagnostics showed zero errors or drops. A simulated microphone denial produced feedback. Unsaved export matched the edited UTF-8 draft and left the library unchanged. During capture, unsaved export and restart the browser observed seven bodyless read requests to the production host, no speech in queries and no outgoing WebSocket frames. A simulated save failure preserved the draft. Owner save, rename, edit, reload, export and deletion passed. The temporary record was removed and preferences restored. |
+| V-07, V-09 | Production hosting, authentication, model loading and role workflows passed. Provider behavior and outage tests use mocks. Hosted quota assertions passed. Stage 5 recorded a human lookup on Preview and disposable PostgreSQL concurrency tests. The owner deferred the separate human lookup and physical-microphone check on the production alias. Keep the release gate open pending that report. |
+
+**Presentation accounts.** The standard handoff account owns *Listening practice*. A second standard account owns *Workshop agenda*. The actual production API returned each example to its owner and the administrator, and returned 404 to the other standard user. Setup, verification commands and the presentation walkthrough are in the [README](README.md). The operator's local ignored `.env.submission.txt` contains only the app/repository URLs and the two handoff logins (owner-only permissions). The owner will need to grant the instructor private repository access and deliver the login file through the private submission channel.
+
+**Independent release check.** Open [the production workspace](https://clearcaption.vercel.app/transcribe) on the presentation machine with the standard account. Run **Browser compatibility**, then **Start**, speak a short synthetic phrase, pause and **Stop**. Expect three passing checks, finalized captions and microphone release. In **Dictionary lookup**, submit **caption** once. Verify definitions appear and the attribution reads “Merriam-Webster’s Learner’s Dictionary.” Optionally reproduce the usage-counter check with the README queries. Report the result before marking V-07 and V-09 complete on Production.

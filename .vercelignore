@@ -19,6 +19,7 @@ prototype/index.html
 
 # Repository-only files
 /*.md
+docs/
 tests/
 supabase/
 scripts/verify-access.mjs
