@@ -1,6 +1,6 @@
 import { env, pipeline } from "../vendor/whisper/transformers.min.js";
 
-const revision = "794207fec2761281fe63a23a94b7e9f53a4efbc1";
+const revision = "ff4177021cc41f7db950912b73ea4fdf7d01d8e7";
 // Transformers.js also probes configuration files before loading the pipeline.
 env.remotePathTemplate = `{model}/resolve/${revision}/`;
 
@@ -16,7 +16,7 @@ async function loadModel() {
   if (!self.navigator.gpu || !(await self.navigator.gpu.requestAdapter())) {
     throw new Error("WebGPU is unavailable. Use a browser and device with WebGPU enabled.");
   }
-  return pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny.en", {
+  return pipeline("automatic-speech-recognition", "onnx-community/whisper-tiny", {
     device: "webgpu",
     revision,
   });
@@ -30,7 +30,7 @@ function initializeModel() {
   return model;
 }
 
-self.onmessage = async ({ data: { id, type, audio } }) => {
+self.onmessage = async ({ data: { id, type, audio, language } }) => {
   try {
     switch (type) {
       case "initialize":
@@ -39,7 +39,7 @@ self.onmessage = async ({ data: { id, type, audio } }) => {
         break;
       case "transcribe": {
         const transcriber = await initializeModel();
-        const result = await transcriber(audio);
+        const result = await transcriber(audio, { language, task: "transcribe" });
         self.postMessage({ id, type: "result", text: result.text });
         break;
       }

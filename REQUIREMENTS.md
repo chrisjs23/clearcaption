@@ -62,6 +62,7 @@ The current local repository must be inspected before migration: the latest comp
 - **CAP-05 (MUST):** Keep transcript drafts in browser memory until an explicit save. Allow users to clear or edit the completed draft, then save or export it. Warn before intentionally discarding unsaved content where practical.
 - **CAP-06 (MUST):** Provide understandable error states for denied microphone permission, missing device, unsupported WebGPU or sample-rate configuration, model initialization failure and interrupted inference. A failed transcription must not prevent access to the transcript library. Do not claim CPU fallback support until verified.
 - **CAP-07 (MUST):** Reproduce the core prototype behavior in the integrated application before altering model parameters, adding overlap, or attempting accuracy/latency optimization.
+- **CAP-08 (MUST)** Let the user select the spoken language before starting capture. Default to English and show the ten most spoken languages first, followed by the other 89 in alphabetical order. Transcribe every segment in the selected language through Stop. Allow a new selection between recordings and reuse the loaded multilingual Tiny model.
 
 ### 4.3 Accessibility and preferences
 
@@ -145,7 +146,7 @@ Use automated tests for deterministic logic, database policy/API access and crit
 |---|---|---|
 | V-01 | AUTH-01–04 | Demo admin and user sign in/out; invalid/unauthenticated access fails; direct admin navigation denied for standard account. |
 | V-02 | AUTH-02–05, SEC-02 | User A cannot read/list/update/delete user B's data via direct routes or Supabase client with A's token; forged owner/role changes denied; admin sees both accounts' records and cannot mutate others' transcripts under proposed policy. |
-| V-03 | CAP-01–07 | Integrated browser captures and transcribes short and sustained speech; silence does not produce standalone captions in basic tests; start/stop/restart and device/permission errors handled; no reported drops/errors in nominal run; microphone released. |
+| V-03 | CAP-01–08 | Integrated browser captures and transcribes short and sustained speech; silence does not produce standalone captions in basic tests; start/stop/restart and device/permission errors handled; no reported drops/errors in nominal run; microphone released. English and selected non-English sessions produce captions in the spoken language, including the final segment. |
 | V-04 | A11Y-01–03 | Keyboard controls usable; size/contrast/scroll options change behavior and persist across sign-in; loading and error states readable. |
 | V-05 | TR-01–05 | Create/read/edit/rename/delete and reload a transcript; local `.txt` export matches text; save error preserves draft; invalid input rejected. |
 | V-06 | ADM-01–03 | Admin can list users and view their saved records; normal account cannot; disclosure visible before save. |
@@ -156,6 +157,6 @@ Use automated tests for deterministic logic, database policy/API access and crit
 
 ## 8. Out of scope and unresolved decisions
 
-Deferred: extended memory/thermal benchmarking, speech with simultaneous background noise, formal WER/caption latency study, CPU fallback and broad hardware/mobile compatibility, provisional captions, overlapping windows, VAD worker optimization, system/tab audio capture, file audio upload, speaker identification, custom vocabulary, multilingual speech recognition, advanced exports beyond text (unless chosen as external API), sharing, multi-organization tenancy and account management UI. Application-level transcript encryption remains a potential enhancement, not a claim of current functionality. Revisit these after the assignment's required features are working.
+Deferred: extended memory/thermal benchmarking, speech with simultaneous background noise, formal WER/caption latency study, CPU fallback and broad hardware/mobile compatibility, provisional captions, overlapping windows, VAD worker optimization, system/tab audio capture, file audio upload, speaker identification, custom vocabulary, advanced exports beyond text (unless chosen as external API), sharing, multi-organization tenancy and account management UI. Application-level transcript encryption remains a potential enhancement, not a claim of current functionality. Revisit these after the assignment's required features are working.
 
 Open decisions before release: exact Passport business domain and topic approval status; external API provider/feature and quotas; final hosting plan, runtime/dependency versions and model packaging; schema field limits; whether cross-user admin writes or public signup are explicitly required. The proposed defaults are intentionally conservative to meet the deadline without unnecessary scope. The assignment's external API and authorization requirements cannot be deferred.

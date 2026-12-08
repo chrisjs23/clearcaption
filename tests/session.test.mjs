@@ -132,6 +132,33 @@ test("one start/stop per session, preserve draft on denied restart, clear only a
   await engine.dispose();
 });
 
+test("each session uses its selected language for both live and final segments", async () => {
+  const { engine, deps } = setup();
+  const languages = [];
+  let receive;
+  deps.openCapture = async (_, push) => {
+    receive = push;
+    return { async stop() {} };
+  };
+  deps.vad.processFrame = async frame => frame[0];
+  deps.whisper.transcribe = async (_, language) => {
+    languages.push(language);
+    return language;
+  };
+
+  for (const language of [undefined, "es"]) {
+    await engine.start("", language);
+    receive(audio(3, 1));
+    receive(audio(16, 0));
+    await tick();
+    assert.equal(languages.at(-1), language ?? "en");
+    receive(audio(3, 1));
+    await engine.stop();
+  }
+  assert.deepEqual(languages, ["en", "en", "es", "es"]);
+  await engine.dispose();
+});
+
 test("disposal during model loading releases VAD after initialization completes", async () => {
   const { engine, deps, events } = setup();
   const ready = Promise.withResolvers();

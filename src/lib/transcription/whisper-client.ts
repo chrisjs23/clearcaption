@@ -1,6 +1,8 @@
+import type { LanguageCode } from "./languages.ts";
+
 type WorkerRequest =
   | { type: "initialize" }
-  | { type: "transcribe"; audio: Float32Array };
+  | { type: "transcribe"; audio: Float32Array; language: LanguageCode };
 
 type WorkerReply =
   | { id: number; type: "ready" }
@@ -49,13 +51,13 @@ export class WhisperClient {
   }
 
   // Transfers ownership of the segment's backing buffer to the worker.
-  async transcribe(segment: Float32Array): Promise<string> {
+  async transcribe(segment: Float32Array, language: LanguageCode): Promise<string> {
     if (this.disposed) throw new Error("Whisper client was disposed.");
     // A replacement worker loads its model inside the 60-second inference
     // request, as in the prototype. Only explicit initialization gets 300 s.
     const worker = this.worker ?? this.openWorker();
     const audio = segment.buffer instanceof ArrayBuffer ? segment : segment.slice();
-    const reply = await this.request(worker, { type: "transcribe", audio }, [audio.buffer]);
+    const reply = await this.request(worker, { type: "transcribe", audio, language }, [audio.buffer]);
     if (reply.type !== "result" || typeof reply.text !== "string") {
       throw new Error("Unexpected Whisper transcription response.");
     }

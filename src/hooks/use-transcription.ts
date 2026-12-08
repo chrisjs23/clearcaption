@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { LanguageCode } from "../lib/transcription/languages";
 import { openCapture } from "../lib/transcription/capture";
 import { initialSnapshot, TranscriptionEngine } from "../lib/transcription/engine";
 import { SileroVAD } from "../lib/transcription/silero-vad";
@@ -47,7 +48,7 @@ export function useTranscription() {
 
   return {
     snapshot, devices,
-    start: (device: string) => engine.current?.start(device),
+    start: (device: string, language: LanguageCode) => engine.current?.start(device, language),
     stop: () => engine.current?.stop(),
   };
 }

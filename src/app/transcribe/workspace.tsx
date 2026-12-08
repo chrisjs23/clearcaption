@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTranscription } from "../../hooks/use-transcription";
+import { commonLanguages, defaultLanguage, otherLanguages, type LanguageCode } from "../../lib/transcription/languages";
 import { SignOutButton } from "../sign-out-button";
 import { CaptionPreferences, defaultPrefs, type Preferences } from "./caption-preferences";
 import { DraftEditor, type DraftHandle } from "./draft-editor";
@@ -15,6 +16,7 @@ export default function Workspace({ isAdmin, initialPreferences }: {
 }) {
   const { snapshot, devices, start, stop } = useTranscription();
   const [device, setDevice] = useState("");
+  const [language, setLanguage] = useState<LanguageCode>(defaultLanguage);
   const [prefs, setPrefs] = useState(initialPreferences ?? defaultPrefs);
   const [duration, setDuration] = useState<number | null>(null);
   const draft = useRef<DraftHandle>(null);
@@ -50,7 +52,7 @@ export default function Workspace({ isAdmin, initialPreferences }: {
       void stop();
     } else if (!draft.current?.isSaving() && (!draft.current?.hasUnsavedDraft() ||
       window.confirm("Start a new session and discard the current draft?"))) {
-      void start(device);
+      void start(device, language);
     }
   }
 
@@ -78,14 +80,29 @@ export default function Workspace({ isAdmin, initialPreferences }: {
         Speech is processed on this device. The first session downloads Whisper from Hugging Face.
         Get participants’ consent before starting. Your draft stays in this tab until you save or export it.
       </p>
-      <label className="block font-semibold" htmlFor="microphone">Microphone</label>
-      <div className="my-2 flex flex-wrap items-center gap-3">
-        <select id="microphone" value={device} disabled={!canStart} onChange={e => setDevice(e.target.value)}
-          className="max-w-full rounded border border-teal-900/40 bg-white px-3 py-2">
-          <option value="">System default</option>
-          {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
-          {device && !devices.some(d => d.deviceId === device) && <option value={device}>Selected microphone unavailable</option>}
-        </select>
+      <div className="my-2 flex flex-wrap items-end gap-3">
+        <div className="max-w-full">
+          <label className="mb-1 block font-semibold" htmlFor="microphone">Microphone</label>
+          <select id="microphone" value={device} disabled={!canStart} onChange={e => setDevice(e.target.value)}
+            className="max-w-full rounded border border-teal-900/40 bg-white px-3 py-2">
+            <option value="">System default</option>
+            {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
+            {device && !devices.some(d => d.deviceId === device) && <option value={device}>Selected microphone unavailable</option>}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block font-semibold" htmlFor="spoken-language">Spoken language</label>
+          <select id="spoken-language" value={language} disabled={!canStart}
+            onChange={e => setLanguage(e.target.value as LanguageCode)}
+            className="max-w-full rounded border border-teal-900/40 bg-white px-3 py-2">
+            <optgroup label="Common languages">
+              {commonLanguages.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </optgroup>
+            <optgroup label="Other languages">
+              {otherLanguages.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </optgroup>
+          </select>
+        </div>
         <button type="button" disabled={!listening && !canStart} onClick={toggle}
           className="rounded-lg bg-teal-900 px-5 py-2 font-semibold text-white disabled:opacity-60">
           {listening ? "Stop transcription" : "Start transcription"}

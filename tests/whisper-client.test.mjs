@@ -49,11 +49,13 @@ test("shares initialization, transfers audio and correlates out-of-order replies
   assert.equal(worker.requests[0].type, "initialize");
 
   const input = Float32Array.of(0.5, 1);
-  const first = client.transcribe(input);
-  const second = client.transcribe(Float32Array.of(-0.5));
+  const first = client.transcribe(input, "en");
+  const second = client.transcribe(Float32Array.of(-0.5), "es");
   await Promise.resolve();
   assert.equal(input.buffer.byteLength, 0);
   const [, firstRequest, secondRequest] = worker.requests;
+  assert.equal(firstRequest.language, "en");
+  assert.equal(secondRequest.language, "es");
   assert.deepEqual(firstRequest.audio, Float32Array.of(0.5, 1));
   assert.deepEqual(secondRequest.audio, Float32Array.of(-0.5));
   worker.respond({ id: 999 }, { type: "result", text: "unknown request" });
@@ -73,11 +75,11 @@ test("retries failed model loads and keeps the model after a segment fails", asy
   assert.equal(firstWorker.terminations, 1);
 
   const worker = await ready(client, workers);
-  const segmentFailure = assert.rejects(client.transcribe(new Float32Array(1)), /invalid segment/);
+  const segmentFailure = assert.rejects(client.transcribe(new Float32Array(1), "en"), /invalid segment/);
   await Promise.resolve();
   worker.respond(worker.requests[1], { type: "error", message: "invalid segment" });
   await segmentFailure;
-  const retry = client.transcribe(new Float32Array(1));
+  const retry = client.transcribe(new Float32Array(1), "en");
   await Promise.resolve();
   worker.respond(worker.requests[2], { type: "result", text: "" });
   assert.equal(await retry, "");
@@ -103,8 +105,8 @@ test("inference times out at 60 seconds, rejecting all pending audio", async (t)
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { client, workers } = setup(t);
   const worker = await ready(client, workers);
-  const first = assert.rejects(client.transcribe(new Float32Array(1)), /60 seconds/);
-  const second = assert.rejects(client.transcribe(new Float32Array(1)), /60 seconds/);
+  const first = assert.rejects(client.transcribe(new Float32Array(1), "en"), /60 seconds/);
+  const second = assert.rejects(client.transcribe(new Float32Array(1), "en"), /60 seconds/);
   await Promise.resolve();
   t.mock.timers.tick(59_999);
   assert.equal(worker.terminations, 0);
@@ -117,14 +119,14 @@ test("inference times out at 60 seconds, rejecting all pending audio", async (t)
 test("worker transport failures and disposal cancel requests and ignore late replies", async (t) => {
   const { client, workers } = setup(t);
   const worker = await ready(client, workers);
-  const broken = assert.rejects(client.transcribe(new Float32Array(1)), /could not be read/);
+  const broken = assert.rejects(client.transcribe(new Float32Array(1), "en"), /could not be read/);
   await Promise.resolve();
   const staleReply = worker.onmessage;
   worker.onmessageerror();
   assert.equal(worker.terminations, 1);
 
   const replacement = await ready(client, workers);
-  const pending = assert.rejects(client.transcribe(new Float32Array(1)), /disposed/);
+  const pending = assert.rejects(client.transcribe(new Float32Array(1), "en"), /disposed/);
   await Promise.resolve();
   staleReply({ data: { id: replacement.requests[1].id, type: "result", text: "stale" } });
   client.dispose();
@@ -172,8 +174,9 @@ test("a replacement worker must reload and transcribe within the inference deadl
   const { client, workers } = setup(t);
   const original = await ready(client, workers);
   original.onerror({ message: "device lost" });
-  const failure = assert.rejects(client.transcribe(Float32Array.of(1)), /60 seconds/);
+  const failure = assert.rejects(client.transcribe(Float32Array.of(1), "fr"), /60 seconds/);
   assert.equal(workers[1].requests[0].type, "transcribe");
+  assert.equal(workers[1].requests[0].language, "fr");
   t.mock.timers.tick(60_000);
   await failure;
   assert.equal(workers[1].terminations, 1);

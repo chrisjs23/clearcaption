@@ -1,6 +1,6 @@
 # ClearCaption
 
-ClearCaption turns English speech into on-screen captions for people following a meeting, lesson or conversation. A signed-in user can adjust the captions, edit the draft, export a text file, save a transcript to their account or look up an unfamiliar word. Speech recognition runs on the listener’s device.
+ClearCaption turns speech in 99 selectable languages into on-screen captions for people following a meeting, lesson or conversation. A signed-in user can adjust the captions, edit the draft, export a text file, save a transcript to their account or look up an unfamiliar word. Speech recognition runs on the listener’s device.
 
 [Open ClearCaption](https://clearcaption.vercel.app) · [Private source repository](https://github.com/chrisjs23/clearcaption)
 
@@ -10,7 +10,9 @@ ClearCaption turns English speech into on-screen captions for people following a
 
 The verified presentation configuration is Windows 11 Home x64, Microsoft Edge 158 (production test on 158.0.4370.61) and an NVIDIA GeForce RTX 3060. Use HTTPS or localhost, a WebGPU-capable browser and adapter, an available microphone and a browser that supports AudioWorklet at 16 kHz. Allow microphone access when you choose **Start**. In a fresh browser profile, allow time and internet access for the first model download. Run **Browser compatibility** to check the audio worklet, Silero and Whisper before starting capture.
 
-Captions appear after a natural pause (about half a second) or about five seconds of continuous speech. **Stop** finalizes pending speech and releases the microphone. The page can retain loaded models for a restart. Recognition can miss quiet speech and repeat or mishear words at boundaries. The app has no CPU fallback. A 15-minute production run on the presentation GPU finalized 171 segments with zero reported errors or drops and restarted successfully. Sessions longer than 15 minutes, broad mobile support and word-level accuracy remain unverified. [Stability measurements](docs/stability-samples.csv) See the [verification history](PLAN.md) for the hardware, inputs and results of individual runs.
+Choose **Spoken language** before starting. English is selected by default. The ten most widely spoken languages appear first, followed by the other 89 in alphabetical order. To change the language, stop the recording and choose another language for the next session. The workspace reuses the loaded model. A local production build was tested with synthesized English, Spanish and Russian speech in Windows Edge on the presentation GPU. Spanish and Russian samples included recognition errors. [Multilingual test results](PLAN.md#local-production-build-verification-december-8-2026)
+
+Captions appear after a natural pause (about half a second) or about five seconds of continuous speech. **Stop** finalizes pending speech and releases the microphone. The page can retain loaded models for a restart. Recognition can miss quiet speech and repeat or mishear words at boundaries. The app has no CPU fallback. A 15-minute production run with the English-only checkpoint on the presentation GPU finalized 171 segments with zero reported errors or drops and restarted successfully. Sessions longer than 15 minutes, broad mobile support and word-level accuracy remain unverified. [Stability measurements](docs/stability-samples.csv) See the [verification history](PLAN.md) for the hardware, inputs and results of individual runs.
 
 ## What leaves the browser
 
@@ -64,7 +66,7 @@ Link the intended project with `npx --yes vercel@68.6.0 link`. Deploy Preview wi
 
 | Component | Version, source and license |
 | --- | --- |
-| Whisper English tiny | The worker loads the ONNX Community conversion of OpenAI Whisper from Hugging Face, pinned to `794207fec2761281fe63a23a94b7e9f53a4efbc1`. The model card lists Apache-2.0. WebGPU inference uses the library’s default precision. [Model card](https://huggingface.co/onnx-community/whisper-tiny.en) · [Worker](public/workers/whisper-worker.js) |
+| Whisper Tiny multilingual | The worker loads the ONNX Community conversion of OpenAI Whisper from Hugging Face, pinned to `ff4177021cc41f7db950912b73ea4fdf7d01d8e7`. The upstream OpenAI model card lists Apache-2.0. WebGPU inference uses the library’s default precision. [Pinned ONNX model](https://huggingface.co/onnx-community/whisper-tiny/tree/ff4177021cc41f7db950912b73ea4fdf7d01d8e7) · [Upstream model card](https://huggingface.co/openai/whisper-tiny) · [Worker](public/workers/whisper-worker.js) |
 | Transformers.js | The app serves the Apache-2.0 browser build of 4.3.2 and its matching ONNX Runtime Web 1.31.0-dev.20260914-8d85527a0 glue and WASM. The build publishes its license at `/vendor/whisper/LICENSE.txt`. |
 | Silero VAD and ONNX Runtime Web | Silero VAD v5.1.2 (MIT) runs locally through ONNX Runtime Web 1.22.0 (MIT), using one WASM thread. The build verifies the checked-in model’s SHA-256 before publishing it. [Silero source](https://github.com/snakers4/silero-vad/tree/v5.1.2) · [License and third-party notices](public/licenses) |
 

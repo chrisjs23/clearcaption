@@ -1,3 +1,4 @@
+import { defaultLanguage, type LanguageCode } from "./languages.ts";
 import { emptySession, SessionPipeline, type FrameDetector } from "./session-pipeline.ts";
 
 type Status = "Idle" | "Loading Whisper" | "Loading Silero" | "Opening microphone" | "Listening" | "Finalizing" | "Stopped" | "Error";
@@ -7,7 +8,7 @@ export const initialSnapshot: EngineSnapshot = { ...emptySession, status: "Idle"
 interface Capture { stop(): Promise<void> }
 interface Dependencies {
   vad: FrameDetector & { initialize(): Promise<void>; dispose(): Promise<void> };
-  whisper: { initialize(): Promise<void>; transcribe(audio: Float32Array): Promise<string>; dispose(): void };
+  whisper: { initialize(): Promise<void>; transcribe(audio: Float32Array, language: LanguageCode): Promise<string>; dispose(): void };
   openCapture(device: string, receive: (audio: Float32Array) => void, signal: AbortSignal): Promise<Capture>;
 }
 
@@ -34,14 +35,14 @@ export class TranscriptionEngine {
     this.notify(this.snapshot);
   }
 
-  start(device = "") {
+  start(device = "", language: LanguageCode = defaultLanguage) {
     if (this.starting) return this.starting;
     if (this.capture || this.stopping || this.lifetime.signal.aborted) return Promise.resolve();
-    this.starting = this.open(device).finally(() => { this.starting = undefined; });
+    this.starting = this.open(device, language).finally(() => { this.starting = undefined; });
     return this.starting;
   }
 
-  private async open(device: string) {
+  private async open(device: string, language: LanguageCode) {
     const { vad, whisper, openCapture } = this.deps;
     const signal = this.lifetime.signal;
     try {
@@ -53,7 +54,7 @@ export class TranscriptionEngine {
       await this.vadReady;
       signal.throwIfAborted();
       vad.reset();
-      const session = new SessionPipeline(vad, audio => whisper.transcribe(audio), () => {
+      const session = new SessionPipeline(vad, audio => whisper.transcribe(audio, language), () => {
         if (this.session === session && this.capture) this.publish(session.stats);
       });
       this.session = session;
