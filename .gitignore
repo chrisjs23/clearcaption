@@ -11,3 +11,17 @@ next-env.d.ts
 /supabase/.temp/
 /supabase/.branches/
 /supabase/.env*
+
+# Local credentials and agent settings
+/.aws/
+/.codex/
+/.agents/
+
+# Private keys and certificate bundles
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local database backups
+/backups/
