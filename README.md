@@ -38,7 +38,7 @@ The app uses Next.js 16.5.0, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.5 
 
 ### Provision a database and accounts
 
-Use a dedicated Supabase Free project. The following commands use the project's verified CLI version. Substitute the intended project reference and review the remote target, configuration differences and pending migrations before applying them.
+Create a Supabase project you own for development and testing. Replace `YOUR_PROJECT_REF` below with its reference from the dashboard. Use that same project's URL and publishable key in `.env.local`. Review the configuration diff and migration dry run before applying changes to the linked project.
 
 ```sh
 npx --yes supabase@3.5.0 login
@@ -49,7 +49,7 @@ npx --yes supabase@3.5.0 db push --remote --skip-vault --dry-run
 npx --yes supabase@3.5.0 db push --remote --skip-vault
 ```
 
-The configuration disables public signup. When deploying your own instance, set the production project reference and Site URL in `supabase/config.jsonc` to match your own project and HTTPS domain before reviewing the diff. The [migrations](supabase/migrations) create profiles, preferences, transcripts, row-level access policies and quota counters. In the dashboard under **Authentication → Users**, create confirmed email/password accounts for two synthetic standard users and an administrator. Each account receives a standard profile automatically. As the database operator, promote only the intended administrator using their verified Auth user UUID. Confirm that the update returns exactly that ID and role.
+The configuration disables public signup. The [migrations](supabase/migrations) create profiles, preferences, transcripts, row-level access policies and quota counters. In the dashboard under **Authentication → Users**, create confirmed email/password accounts for two synthetic standard users and an administrator. Each account receives a standard profile automatically. As the database operator, promote only the intended administrator using their verified Auth user UUID. Confirm that the update returns exactly that ID and role.
 
 ```sql
 update public.profiles set role = 'admin'
@@ -60,7 +60,7 @@ where id = 'REPLACE_WITH_VERIFIED_ADMIN_UUID' returning id, role;
 
 Use the repository root in a Vercel Hobby project with the Next.js preset, Node 24.x, install command `npx --yes npm@11.16.0 ci` and build command `npm run build`. Configure the three environment variables above in the intended environment before building. Mark the dictionary key sensitive and server-only. This demo uses one hosted backend, `clearcaption-dev`, shared by Preview and Production. Set the Supabase Auth Site URL to the production HTTPS origin and review its allowed redirect URLs. Changes to that shared database affect both environments.
 
-Link the intended project with `npx --yes vercel@68.6.0 link`. Deploy Preview with `npx --yes vercel@68.6.0 deploy`. For an approved release, run `npx --yes vercel@68.6.0 deploy --prod`. Open the production domain in a fresh browser and confirm a signed-out visitor reaches the app’s sign-in page. Deliver admin and standard-user credentials privately to the evaluator. Check usage in the Vercel and Supabase dashboards before the demo. [Vercel Hobby limits](https://vercel.com/docs/plans/hobby) · [Supabase usage](https://supabase.com/docs/guides/platform/manage-your-usage)
+Link the intended project with `npx --yes vercel@68.6.0 link`. Deploy Preview with `npx --yes vercel@68.6.0 deploy`. For an approved release, run `npx --yes vercel@68.6.0 deploy --prod`. Open the production domain in a fresh browser and confirm a signed-out visitor reaches the app’s sign-in page. Check usage in the Vercel and Supabase dashboards before the demo. [Vercel Hobby limits](https://vercel.com/docs/plans/hobby) · [Supabase usage](https://supabase.com/docs/guides/platform/manage-your-usage)
 
 ### Models and runtime
 
@@ -99,15 +99,15 @@ npm run typecheck
 npm run build
 ```
 
-For the hosted Auth and database integration check, use a dedicated test project with three confirmed synthetic accounts. Store the six private values in an ignored `.env.stage3-test` file using the prefixes `CLEARCAPTION_TEST_USER_A`, `CLEARCAPTION_TEST_USER_B` and `CLEARCAPTION_TEST_ADMIN`, each with an `_EMAIL` and `_PASSWORD` suffix. Run the command below on the release site, or use `http://127.0.0.1:3000` for a local server that uses the same test project. It creates temporary fixtures, checks role and record isolation, exercises the application routes and cleans up its own test records. Run the two SQL suites only against the linked test database. They roll back their changes. [Integration script](scripts/verify-access.mjs) · [SQL and concurrency checks](supabase/tests)
+For the hosted Auth and database integration check, use a dedicated test project with three confirmed synthetic accounts. Store the six private values in an ignored `.env.stage3-test` file using the prefixes `CLEARCAPTION_TEST_USER_A`, `CLEARCAPTION_TEST_USER_B` and `CLEARCAPTION_TEST_ADMIN`, each with an `_EMAIL` and `_PASSWORD` suffix. Start the app locally using that test project’s settings. In a second terminal, run the first command below. The app requests go to localhost, and the script also signs in to the Supabase project named in `.env.local`, where it creates and removes temporary records and exercises account permissions. Run the two SQL suites only against the linked test database. They roll back their changes. [Integration script](scripts/verify-access.mjs) · [SQL and concurrency checks](supabase/tests)
 
 ```sh
-CLEARCAPTION_TEST_APP_URL=https://clearcaption.vercel.app node --env-file=.env.local --env-file=.env.stage3-test scripts/verify-access.mjs
+CLEARCAPTION_TEST_APP_URL=http://127.0.0.1:3000 node --env-file=.env.local --env-file=.env.stage3-test scripts/verify-access.mjs
 npx --yes supabase@3.5.0 db query --remote --file supabase/tests/authorization.sql --yes
 npx --yes supabase@3.5.0 db query --remote --file supabase/tests/dictionary_quota.sql --yes
 ```
 
-The standard handoff account owns **Listening practice**. The administrator can also open **Workshop agenda**, saved by the second standard account. Use a fresh browser profile on the presentation machine for the following production checks. The [release plan](PLAN.md) distinguishes completed checks from those still open.
+Use a fresh browser profile and the synthetic accounts from your test project for the following checks. The [release plan](PLAN.md) distinguishes completed checks from those still open.
 
 1. Explain the accessibility problem. Sign in as a standard user. Run **Browser compatibility** and verify all three checks pass without turning on the microphone.
 2. Start capture, speak a synthetic phrase, pause, then speak for more than five seconds. Watch captions finalize and remain stable during silence. Stop and check microphone release and the diagnostic counters. Restart, accept the prompt to discard the first draft, speak a new synthetic phrase and stop. Use this second draft for the export and save checks. With models loaded, inspect DevTools Network while speaking. A worklet script GET on restart is expected. Check that no request or outgoing socket message carries audio or draft text.

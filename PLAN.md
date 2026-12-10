@@ -1,6 +1,6 @@
 # ClearCaption — Implementation Plan
 
-**Status:** Stage 6 deployed to Production on December 6. Automated production browser, database and access checks passed. The owner confirmed compatibility, transcription and live dictionary lookup on the presentation laptop. V-01 through V-09 passed on Production. Instructor handoff is underway. See the December 6 release record below.
+**Status:** Stage 6 deployed to Production on December 6. Automated production browser, database and access checks passed. The owner confirmed compatibility, transcription and live dictionary lookup on the presentation laptop. V-01 through V-09 passed on Production. See the December 6 release record below.
 **Presentation:** Tuesday, December 8, 2026  
 **Inputs:** `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md`, existing repository and `prototype/`
 
@@ -99,7 +99,7 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 - [x] Implement authenticated browser/server clients using the current supported Supabase/Next.js session pattern. Validate server-side identity for every protected operation; do not trust browser-supplied user IDs, role strings or UI visibility.
 - [x] Implement sign-in/out, protected application routes and role-aware navigation. Unauthorized API requests return an appropriate 401/403 or non-disclosing 404; unauthenticated page requests redirect to sign-in.
 - [x] Use the authenticated user's database context for normal CRUD, preserving RLS; do not expose or casually use service-role credentials.
-- [x] Provision admin, standard user A and a second standard user B for test isolation; use synthetic records. Public self-registration remains off by default. Share only the required two demo logins privately at handoff.
+- [x] Provision admin, standard user A and a second standard user B for test isolation; use synthetic records. Public self-registration remains off by default.
 - [x] Write integration tests for access control. With user A's actual token/session, attempt to list/read/update/delete B's transcript directly and via routes, create a transcript with B as owner, modify own role, change ownership, and invoke admin endpoints. Check DB policies as well as frontend routes. Confirm admin can read A and B records, but cannot modify them under the proposed read-only cross-user policy.
 
 **Checkpoint (V-01, V-02, partial V-08):** Both demo roles authenticate. Unauthorized cross-user access and role escalation fail through direct backend/database tests. Do not proceed with persistent user content until isolation is verified. Record the migration application command and the exact test fixtures/results; do not include credentials.
@@ -153,7 +153,7 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 ### 6A. Production deployment
 
 - [x] Deploy Next.js frontend and backend with the intended Vercel environment, and apply Supabase migrations to the correct database. Confirm env vars, auth redirect URLs, HTTPS, build outputs, runtime paths, permissions, model license/asset handling and hosting limits.
-- [x] Provision synthetic demo data and the two handoff accounts. Verify both logins and normal user isolation on the deployed site. Keep demo credentials out of GitHub/README and logs.
+- [x] Provision synthetic demo data and accounts. Verify sign-in and normal user isolation on the deployed site. Keep demo credentials out of GitHub/README and logs.
 - [x] Execute V-01 through V-09 on the actual release candidate as appropriate. Record automated commands/results and manual browser evidence. Check network requests for raw audio or unexpected transcript uploads, unauthorized direct requests, role tampering, input validation and provider quota protections. Scan repository/current build and relevant history for secrets.
 - [x] Verify fresh browser model initialization, microphone access, start/stop, save, reload, edit, export, admin visibility and real external API operation. Test supported browser/hardware configuration; document unsupported configurations honestly. A local development success alone does not establish production readiness.
 
@@ -168,7 +168,6 @@ These are planning targets, not guaranteed completion dates. If schedule pressur
 - [x] README: project purpose, screenshots if useful, setup, env variable names, migration/deployment steps, supported browser/hardware, model and library versions/licenses, privacy disclosures, external API and quotas, test commands/results and known limitations.
 - [x] Ensure `PROJECT_OVERVIEW.md`, `REQUIREMENTS.md` and `PLAN.md` are included in the repo; update any stale overview decisions or clearly point to the current requirements. Keep test data synthetic.
 - [x] Publish the release commit to the approved private GitHub repository and verify the production HTTPS URL.
-- [ ] Deliver repository access, the live URL and private admin/standard-user login details to the instructor through the owner's submission channel (underway).
 - [x] Prepare the presentation: business problem → local-first captioning demonstration → save/export → sign in as admin and show cross-user visibility → show normal user cannot access another account's record → demonstrate external API → explain security and remaining limitations.
 - [x] Prepare a short backup demo recording or screenshots with synthetic text if time permits. The [production workspace screenshot](docs/demo-workspace.png) shows captions from synthetic speech.
 
@@ -420,7 +419,7 @@ The owner approved Stage 6 and a private source repository. Vercel deployed the 
 | V-03, V-05, V-08 | A fresh Edge profile passed all three compatibility checks without opening the microphone. Synthetic short and sustained speech produced three segments, initial silence produced none, stop drained both queues and released all tracks, and restart worked. Diagnostics showed zero errors or drops. A simulated microphone denial produced feedback. Unsaved export matched the edited UTF-8 draft and left the library unchanged. During capture, unsaved export and restart the browser observed seven bodyless read requests to the production host, no speech in queries and no outgoing WebSocket frames. A simulated save failure preserved the draft. Owner save, rename, edit, reload, export and deletion passed. The temporary record was removed and preferences restored. |
 | V-07, V-09 | Production hosting, authentication, model loading and role workflows passed. Provider behavior and outage tests use mocks. Hosted quota assertions passed. Stage 5 recorded a human lookup on Preview and disposable PostgreSQL concurrency tests. The owner subsequently confirmed browser compatibility, working transcription and live dictionary lookup on the production alias using the presentation laptop. |
 
-**Presentation accounts.** The standard handoff account owns *Listening practice*. A second standard account owns *Workshop agenda*. The actual production API returned each example to its owner and the administrator, and returned 404 to the other standard user. Setup, verification commands and the presentation walkthrough are in the [README](README.md). The operator's local ignored `.env.submission.txt` contains only the app/repository URLs and the two handoff logins (owner-only permissions). The owner will need to grant the instructor private repository access and deliver the login file through the private submission channel.
+**Production access verification.** The production API returned each synthetic transcript to its owner and the administrator. A request from the other standard account returned HTTP 404.
 
 **Release source verification.** GitHub confirmed the private repository and its default branch `main`. A fresh Linux checkout of release commit `0ec83eb`, without either private environment file, installed 407 packages and passed 39 tests, lint, type checking and the production build. npm reported the pinned ESLint version is out of support and skipped an unapproved optional install script for protobufjs. The final 92 Git-eligible files and 90 Vercel build-log lines contained no configured private values. The runtime log query returned no entries during the sampled window. The signed-out production dictionary route returned 401.
 
@@ -432,7 +431,7 @@ The owner approved Stage 6 and a private source repository. Vercel deployed the 
 
 The [20 measurement samples](docs/stability-samples.csv) cover baseline, listening, each active minute, stop and restart. Across active minutes 1–15 the latest inference took 208–774 ms and Edge working sets totaled 2,045–2,154 MiB. The browser measured 534 MiB before loading, 2,143 MiB at Stop and 2,145 MiB after restart/Stop. Total GPU usage ranged from 1,919–2,568 MiB across the minute samples. Windows RAM in use ranged from 9,728–14,697 MiB. Samples sum Windows working sets for the isolated Edge process tree, use OS total minus free memory for system usage and read device-wide memory from `nvidia-smi`. Shared pages can count twice. Other processes contributed to system/GPU measurements, including other brief release checks early in the run. Momentary backlogs between samples and behavior beyond 15 minutes remain unmeasured. This single test supports continuous processing under the synthetic conditions; speech accuracy across speakers and rooms remains unmeasured.
 
-**Independent production acceptance, December 6.** The owner reported that the browser compatibility checks passed on the presentation laptop and that transcription and dictionary lookup worked. Together with the automated production checks above, this closes V-07 and V-09. The owner has begun the instructor handoff. Delivery of repository access and the private demo logins remains open until complete.
+**Independent production acceptance, December 6.** The owner reported that the browser compatibility checks passed on the presentation laptop and that transcription and dictionary lookup worked. Together with the automated production checks above, this closes V-07 and V-09.
 
 ## 13. Multilingual transcription — Select the spoken language for live captions
 
