@@ -2,7 +2,7 @@
 
 ClearCaption turns speech in 99 selectable languages into on-screen captions for people following a meeting, lesson or conversation. A signed-in user can adjust the captions, edit the draft, export a text file, save a transcript to their account or look up an unfamiliar word. Speech recognition runs on the listener’s device.
 
-[Open ClearCaption](https://clearcaption.vercel.app) · [Private source repository](https://github.com/chrisjs23/clearcaption)
+[Open ClearCaption](https://clearcaption.vercel.app) · [Source repository](https://github.com/chrisjs23/clearcaption)
 
 [Presentation backup showing synthetic speech captioned in the live workspace](docs/demo-workspace.png)
 
@@ -116,3 +116,7 @@ Use a fresh browser profile and the synthetic accounts from your test project fo
 5. Open **Dictionary lookup**, type a non-sensitive word such as “caption” and choose **Look up** once. Verify the definition and the change in the UTC usage counter. Sign back in as the record owner, delete the synthetic record and confirm it disappears after reload. Sign out before handing over the browser.
 
 Authoritative acceptance criteria are in [REQUIREMENTS.md](REQUIREMENTS.md). Dated evidence for speech comparisons, privacy, role isolation, quotas and deployment is in [PLAN.md](PLAN.md).
+
+## Licensing
+
+ClearCaption is a portfolio project. The original application code is available for review and currently has no open-source license. Third-party libraries and models retain their respective licenses. The Merriam-Webster service and logo are subject to the provider’s terms and branding guidelines. [Third-party notices](public/licenses) · [API terms](https://dictionaryapi.com/info/terms-of-service) · [Brand guidelines](https://dictionaryapi.com/info/branding-guidelines)
